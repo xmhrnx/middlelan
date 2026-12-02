@@ -84,7 +84,7 @@ id=$(node_id "Security" button); echo "security button: $id" | tee -a "$OUT/step
 [ -n "$id" ] && mcp ui_click "{\"id\":\"$id\"}" >/dev/null
 sleep 3
 mcp ui_scroll "{\"until\":\"See and filter every app's connections\"}" >/dev/null; sleep 1
-sw=$(node_id "See and filter every app's connections" checkbox)
+sw=$(node_id "See and filter every app's connections" switch)
 echo "vpn switch: $sw" | tee -a "$OUT/steps.txt"
 mcp ui_snapshot '{}' > "$OUT/snapshot-security.json"
 shot 02-security
@@ -114,7 +114,7 @@ resolve() { adb shell "ping -c 1 -W 2 $1 2>&1 | head -1" | tr -d '\r' | sed -n '
 # A different ad domain than the one checked after: Android caches answers.
 before=$(resolve stats.g.doubleclick.net)
 echo "[adblock] before: stats.g.doubleclick.net -> $before" | tee -a "$OUT/steps.txt"
-id=$(node_id "Block ads and trackers" checkbox); echo "ad blocking switch: $id" | tee -a "$OUT/steps.txt"
+id=$(node_id "Block ads and trackers" switch); echo "ad blocking switch: $id" | tee -a "$OUT/steps.txt"
 [ -n "$id" ] && mcp ui_click "{\"id\":\"$id\"}" >/dev/null
 for i in $(seq 1 45); do
   if mcp ui_snapshot '{"query":"domains"}' | grep -q 'domains · updated'; then echo "lists ready after ${i}x2s" | tee -a "$OUT/steps.txt"; break; fi
@@ -194,7 +194,7 @@ try:
 except Exception as e:
     print("no snapshot:", e); sys.exit(0)
 for n in d.get("nodes", []):
-    if n.get("kind") in ("text", "checkbox", "button") and n.get("label"):
+    if n.get("kind") in ("text", "checkbox", "switch", "button") and n.get("label"):
         v = n.get("value")
         print(f'{n["kind"]:8} {n["label"][:110]}' + (f'  = {v}' if v not in (None, "") else ""))
 PY
