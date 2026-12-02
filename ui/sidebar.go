@@ -2,7 +2,7 @@ package ui
 
 import (
 	"github.com/xmhrnx/giode"
-	props "github.com/xmhrnx/giode/styles/properties"
+	props "github.com/xmhrnx/giode/ui/styles/properties"
 )
 
 // sidebar is the desktop navigation: the brand, the pages and the
@@ -81,7 +81,7 @@ func (sb *sidebar) statusView(s giode.PressState) giode.Element {
 // Layout draws the sidebar.
 func (sb *sidebar) view() giode.Element {
 	snap := sb.shell.svc.Collector.Snapshot()
-	// The window's title bar carries the logo and name.
+	// The window's native title bar carries the icon and name.
 	kids := []giode.Element{giode.Box(giode.Styles{Height: 4})}
 	for _, it := range sb.items {
 		kids = append(kids, it)

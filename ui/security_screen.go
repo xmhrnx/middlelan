@@ -2,13 +2,14 @@ package ui
 
 import (
 	"context"
+	"github.com/xmhrnx/giode/system/elevate"
 	"strings"
 	"time"
 
 	"github.com/xmhrnx/giode"
-	"github.com/xmhrnx/giode/components/dialog"
-	"github.com/xmhrnx/giode/components/scroll"
-	"github.com/xmhrnx/giode/components/toggle"
+	"github.com/xmhrnx/giode/ui/components/dialog"
+	"github.com/xmhrnx/giode/ui/components/scroll"
+	"github.com/xmhrnx/giode/ui/components/toggle"
 	"github.com/xmhrnx/middlelan/internal/alerts"
 	"github.com/xmhrnx/middlelan/internal/firewall"
 	"github.com/xmhrnx/middlelan/internal/settings"
@@ -358,7 +359,7 @@ func (s *securityScreen) namesCard() giode.Element {
 		return nil
 	}
 	var action giode.Element
-	if !giode.IsElevated() && canElevate() && strings.HasPrefix(s.shell.svc.Names.Method(), "Unavailable") {
+	if !elevate.IsElevated() && canElevate() && strings.HasPrefix(s.shell.svc.Names.Method(), "Unavailable") {
 		action = s.shell.dashboard.notices.elevate
 	}
 	return card(tr("Domain names"), action,

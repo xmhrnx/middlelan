@@ -2,7 +2,7 @@
 
 package ui
 
-import "github.com/xmhrnx/giode/android"
+import "github.com/xmhrnx/giode/system/android"
 
 const widgetClass = "com/middlelan/app/UsageWidget"
 

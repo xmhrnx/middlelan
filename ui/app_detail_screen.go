@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/xmhrnx/giode"
-	"github.com/xmhrnx/giode/components/copybutton"
-	"github.com/xmhrnx/giode/components/scroll"
+	"github.com/xmhrnx/giode/ui/components/copybutton"
+	"github.com/xmhrnx/giode/ui/components/scroll"
 	"github.com/xmhrnx/middlelan/internal/monitor"
 )
 

@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/xmhrnx/giode"
-	"github.com/xmhrnx/giode/components/input"
-	"github.com/xmhrnx/giode/components/segmented"
+	"github.com/xmhrnx/giode/ui/components/input"
+	"github.com/xmhrnx/giode/ui/components/segmented"
 	"github.com/xmhrnx/middlelan/internal/geo"
 	"github.com/xmhrnx/middlelan/internal/monitor"
 )

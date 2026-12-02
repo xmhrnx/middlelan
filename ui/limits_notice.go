@@ -2,6 +2,7 @@ package ui
 
 import (
 	"github.com/xmhrnx/giode"
+	"github.com/xmhrnx/giode/system/elevate"
 	"github.com/xmhrnx/middlelan/internal/monitor"
 )
 
@@ -20,7 +21,7 @@ func newLimitsNotice(sh *Shell) *limitsNotice {
 	small := giode.Styles{Padding: giode.SymmetricInset(12, 6), BorderRadius: 8, FontSize: sizeSmall}
 	n.elevate = buttonT("Run as administrator", stylePrimary.With(small)).OnClick(func() {
 		go func() {
-			if err := sh.svc.App.RestartElevated(); err != nil {
+			if err := elevate.Restart(sh.svc.App); err != nil {
 				sh.Toast(giode.ToastWarning, tr("Administrator rights weren't granted: {error}", "error", err.Error()))
 			}
 		}()
@@ -47,7 +48,7 @@ func (n *limitsNotice) view(s *monitor.Snapshot) giode.Element {
 	switch {
 	case !monitor.UsageAccess():
 		action = n.usage
-	case !giode.IsElevated() && canElevate():
+	case !elevate.IsElevated() && canElevate():
 		action = giode.Row(giode.Styles{Gap: 8, Wrap: giode.WrapNoWrap}, n.dismiss, n.elevate)
 	}
 	return noticeBanner("info", s.Limits, "theme.info", action)

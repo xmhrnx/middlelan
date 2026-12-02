@@ -2,7 +2,7 @@ package ui
 
 import (
 	"github.com/xmhrnx/giode"
-	props "github.com/xmhrnx/giode/styles/properties"
+	props "github.com/xmhrnx/giode/ui/styles/properties"
 )
 
 // barSeries is one bar per period (an hour or a day), download and

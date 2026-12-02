@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/xmhrnx/giode"
-	"github.com/xmhrnx/giode/components/toggle"
+	"github.com/xmhrnx/giode/ui/components/toggle"
 	"github.com/xmhrnx/middlelan/internal/vpn"
 )
 

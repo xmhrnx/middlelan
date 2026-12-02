@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"github.com/xmhrnx/giode/system/notification"
 	"github.com/xmhrnx/middlelan/internal/adblock"
 	"image"
 	"io/fs"
@@ -137,12 +138,11 @@ func run() error {
 		// The interface language: the saved choice, else the system's.
 		Locale: st.Language,
 		Intl:   &giode.IntlOptions{FS: locales.FS, Dir: ".", Fallback: "en"},
-		// A custom title bar (ui/window_bar.go) replaces the OS frame on
-		// desktops; phones have none.
-		Frameless:  !isAndroid,
-		Background: "theme.background",
-		Icon:       assets.Icon,
-		MCP:        debugMCP,
+		// The system's own window frame, styled to match the app.
+		NativeFrame: ui.NativeFrame(),
+		Background:  "theme.background",
+		Icon:        assets.Icon,
+		MCP:         debugMCP,
 		// Closing hides to the tray so monitoring continues; Quit ends it.
 		CloseToTray: st.CloseToTray && giode.TraySupported(),
 		// Started at login (Settings → Start in the tray), the window
@@ -288,7 +288,7 @@ func singleInstance(show func()) *giode.SingleInstanceLock {
 }
 
 func notify(app *giode.App, title, body string) {
-	if err := app.Notify(title, body); err != nil {
+	if err := notification.Notify(app, title, body); err != nil {
 		log.Printf("notification: %v", err)
 	}
 }

@@ -2,7 +2,7 @@ package ui
 
 import (
 	"github.com/xmhrnx/giode"
-	props "github.com/xmhrnx/giode/styles/properties"
+	props "github.com/xmhrnx/giode/ui/styles/properties"
 )
 
 // sparkline is a tiny trend line of recent values.

@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/xmhrnx/giode"
-	props "github.com/xmhrnx/giode/styles/properties"
+	props "github.com/xmhrnx/giode/ui/styles/properties"
 )
 
 // avatarTones are muted, warm tones for program initials, in keeping

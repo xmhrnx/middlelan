@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/xmhrnx/giode/system/files"
 	"io"
 	"time"
 
@@ -27,7 +28,7 @@ func (sh *Shell) exportData() export.Data {
 func (sh *Shell) saveExport(name string, write func(export.Data, io.Writer) error) {
 	data := sh.exportData()
 	go func() {
-		f, err := sh.svc.App.SaveFile(context.Background(), name)
+		f, err := files.Save(context.Background(), sh.svc.App, name)
 		if errors.Is(err, giode.ErrCanceled) {
 			return
 		}

@@ -2,7 +2,7 @@ package ui
 
 import (
 	"github.com/xmhrnx/giode"
-	"github.com/xmhrnx/giode/components/dialog"
+	"github.com/xmhrnx/giode/ui/components/dialog"
 	"github.com/xmhrnx/middlelan/internal/firewall"
 )
 

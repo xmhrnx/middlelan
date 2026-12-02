@@ -80,8 +80,9 @@ TLS certificate inspector · Wake on LAN · Network info (interfaces, gateway, D
 ISP) · Subnet calculator.
 
 ### Design
-Dark and light themes in graphite and champagne gold, the Inter typeface, and a custom title bar on desktops (traffic lights on
-macOS) instead of the OS frame. Layouts are responsive: a sidebar on desktops and a bottom
+Dark and light themes in graphite and champagne gold, the Inter typeface, and the system's own
+window frame on desktops, styled to match: dark or light with the theme, the title bar in the
+sidebar's color (Windows 11 and macOS). Layouts are responsive: a sidebar on desktops and a bottom
 navigation bar on phones.
 In English, Español, Deutsch, Français, Português and فارسی (right to left), following the system language or the one chosen in Settings → Appearance (translations live in `locales/`).
 

@@ -3,11 +3,12 @@ package ui
 import (
 	"context"
 	"fmt"
+	"github.com/xmhrnx/giode/system/notification"
 	"strings"
 	"time"
 
 	"github.com/xmhrnx/giode"
-	"github.com/xmhrnx/giode/components/input"
+	"github.com/xmhrnx/giode/ui/components/input"
 	"github.com/xmhrnx/middlelan/internal/nettools"
 )
 
@@ -72,7 +73,7 @@ func (u *uptimeTool) add(r nettools.PingReply) {
 	if r.OK {
 		if u.misses >= outageAfter && len(u.outages) > 0 {
 			u.outages[len(u.outages)-1].to = now
-			if err := u.shell.svc.App.Notify(tr("Internet is back"), tr("The connection was down for {duration}.", "duration", now.Sub(u.outages[len(u.outages)-1].from).Round(time.Second).String())); err != nil {
+			if err := notification.Notify(u.shell.svc.App, tr("Internet is back"), tr("The connection was down for {duration}.", "duration", now.Sub(u.outages[len(u.outages)-1].from).Round(time.Second).String())); err != nil {
 				u.shell.Toast(giode.ToastSuccess, tr("Internet is back"))
 			}
 		}
@@ -82,7 +83,7 @@ func (u *uptimeTool) add(r nettools.PingReply) {
 	u.misses++
 	if u.misses == outageAfter {
 		u.outages = append(u.outages, outage{from: now.Add(-time.Duration(outageAfter-1) * uptimeInterval)})
-		if err := u.shell.svc.App.Notify(tr("Internet connection lost"), tr("MiddleMan can't reach {host}.", "host", u.host.Text())); err != nil {
+		if err := notification.Notify(u.shell.svc.App, tr("Internet connection lost"), tr("MiddleMan can't reach {host}.", "host", u.host.Text())); err != nil {
 			u.shell.Toast(giode.ToastError, tr("Internet connection lost"))
 		}
 	}

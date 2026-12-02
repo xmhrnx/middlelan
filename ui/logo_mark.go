@@ -2,7 +2,7 @@ package ui
 
 import (
 	"github.com/xmhrnx/giode"
-	props "github.com/xmhrnx/giode/styles/properties"
+	props "github.com/xmhrnx/giode/ui/styles/properties"
 )
 
 // logoMark draws the MiddleMan emblem, the man in the middle between two

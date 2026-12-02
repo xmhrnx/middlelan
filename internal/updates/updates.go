@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/xmhrnx/giode/update"
+	"github.com/xmhrnx/giode/system/update"
 )
 
 // releasesAPI is the repository's latest-release endpoint.

@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/xmhrnx/giode"
-	props "github.com/xmhrnx/giode/styles/properties"
+	props "github.com/xmhrnx/giode/ui/styles/properties"
 	"github.com/xmhrnx/middlelan/internal/monitor"
 )
 

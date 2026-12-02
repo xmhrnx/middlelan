@@ -4,11 +4,11 @@ import (
 	"time"
 
 	"github.com/xmhrnx/giode"
-	"github.com/xmhrnx/giode/components/dropdown"
-	"github.com/xmhrnx/giode/components/input"
-	"github.com/xmhrnx/giode/components/segmented"
-	"github.com/xmhrnx/giode/components/toggle"
-	"github.com/xmhrnx/giode/i18n"
+	"github.com/xmhrnx/giode/ui/components/dropdown"
+	"github.com/xmhrnx/giode/ui/components/input"
+	"github.com/xmhrnx/giode/ui/components/segmented"
+	"github.com/xmhrnx/giode/ui/components/toggle"
+	"github.com/xmhrnx/giode/ui/i18n"
 )
 
 // The interface is translated with giode.Intl, the English text itself

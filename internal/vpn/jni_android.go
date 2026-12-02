@@ -10,7 +10,7 @@ import "C"
 import (
 	"unsafe"
 
-	"github.com/xmhrnx/giode/android"
+	"github.com/xmhrnx/giode/system/android"
 )
 
 // The JNI glue: calls into com.middlelan.app.VpnBridge and its native

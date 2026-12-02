@@ -3,6 +3,8 @@ package ui
 import (
 	"context"
 	"errors"
+	"github.com/xmhrnx/giode/system/notification"
+	"github.com/xmhrnx/giode/system/open"
 	"time"
 
 	"github.com/xmhrnx/giode"
@@ -65,7 +67,7 @@ func (sh *Shell) installUpdate() {
 	}
 	go func() {
 		if !rel.Installable {
-			if err := sh.svc.App.OpenURL(sh.ctx, rel.URL); err != nil {
+			if err := open.URL(sh.ctx, sh.svc.App, rel.URL); err != nil {
 				sh.Toast(giode.ToastError, err.Error())
 			}
 			return
@@ -99,5 +101,5 @@ func (sh *Shell) runUpdateChecks(ctx context.Context) {
 // notify shows a system notification, falling back to nothing (the
 // toast is the in-app channel).
 func notify(app *giode.App, title, body string) {
-	_ = app.Notify(title, body) // not every desktop has a notification service
+	_ = notification.Notify(app, title, body) // not every desktop has a notification service
 }

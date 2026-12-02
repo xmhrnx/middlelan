@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/xmhrnx/giode"
-	"github.com/xmhrnx/giode/components/titlebar"
 	"github.com/xmhrnx/middlelan/internal/alerts"
 	"github.com/xmhrnx/middlelan/internal/dnslog"
 	"github.com/xmhrnx/middlelan/internal/firewall"
@@ -49,7 +48,6 @@ type Shell struct {
 	sidebar   *sidebar
 	bottomNav *bottomNav
 	topBar    *topBar
-	windowBar *titlebar.TitleBar
 
 	dashboard   *dashboardScreen
 	apps        *appsScreen
@@ -83,7 +81,6 @@ func NewShell(ctx context.Context, svc Services) *Shell {
 	sh.sidebar = newSidebar(sh)
 	sh.bottomNav = newBottomNav(sh)
 	sh.topBar = newTopBar(sh)
-	sh.windowBar = newWindowBar(sh)
 	sh.dashboard = newDashboardScreen(sh)
 	sh.apps = newAppsScreen(sh)
 	sh.detail = newAppDetailScreen(sh)
@@ -192,9 +189,7 @@ func (sh *Shell) View() giode.Element {
 		giode.Breakpoint{MaxWidth: 760, Name: "compact", View: sh.compactView},
 		giode.Breakpoint{View: sh.wideView},
 	)
-	if sh.windowBar != nil {
-		body = giode.Stack(giode.Styles{Width: -1, Height: -1}, sh.windowBar, giode.Stack(giode.Styles{FlexGrow: 1, Width: -1}, body))
-	}
+
 	return giode.Box(giode.Styles{Width: -1, Height: -1, Background: "theme.background"}, body, sh.prompt.dialog, sh.toasts)
 }
 
