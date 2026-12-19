@@ -1,0 +1,14 @@
+package visual
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	props "github.com/xmhrnx/giode/v2/ui/styles/properties"
+)
+
+// IconBadge is an icon on a soft tint of its color.
+func IconBadge(icon string, c giode.Color, size int) giode.Element {
+	return <themeIcon content={<icon props={icon} style={{Width: props.Width(size * 55 / 100), Color: c}} />} style={{
+		       Width: props.Width(size), Height: props.Height(size), BorderRadius: props.BorderRadius(size * 30 / 100),
+		       Background: giode.Mix(c, "theme.surface", 0.16), Align: giode.AlignCenter, Justify: giode.JustifyCenter,
+	       }} />
+}

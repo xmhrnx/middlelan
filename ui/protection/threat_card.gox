@@ -1,0 +1,37 @@
+package protection
+
+import (
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+)
+
+func (s *SecurityScreen) threatCard() giode.Element {
+	db := s.shell.Services.Threats
+	if db == nil {
+		return nil
+	}
+	rows := []giode.Element{}
+	for _, l := range db.Lists() {
+		status := localize.Plural(l.Entries, "entry", "entries")
+		if !l.Updated.IsZero() {
+			status += " · " + localize.T("updated {ago}", "ago", localize.FormatAgo(l.Updated, time.Now()))
+		}
+		if l.Err != "" {
+			status += " · " + localize.T("last update failed")
+		}
+		rows = append(rows, <row style={{Gap: 10, Width: -1, Padding: giode.SymmetricInset(0, 4)}}>
+			                    <text props={l.Name} style={{Color: "theme.text", FontSize: palette.SizeSmall, FlexGrow: 1}} />
+			                    <text props={l.Category} style={palette.StyleMuted} />
+			                    <text props={status} style={palette.StyleMuted} />
+		                    </row>)
+	}
+	return <panels.Card title={localize.T("Threat lists")} action={s.updateLists}>
+		       {s.threats}
+		       <text props={localize.T("Free public blocklists (abuse.ch, Spamhaus, FireHOL), refreshed daily and checked on this device. Your traffic isn't sent anywhere.")} style={palette.StyleMuted} />
+		       <stack style={{Width: -1}}>{...rows}</stack>
+	       </panels.Card>
+}

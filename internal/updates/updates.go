@@ -1,6 +1,5 @@
-// Package updates tells the user when a newer MiddleMan is out. With a
-// signed update feed configured (giode.toml [update]) desktop builds can
-// download and install it; otherwise it points at the GitHub release.
+// Package updates checks for releases and stages verified desktop downloads.
+// Only a signed Giode feed enables in-place installation.
 package updates
 
 import (
@@ -10,10 +9,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"runtime"
 	"strings"
 	"time"
 
-	"github.com/xmhrnx/giode/update"
+	"github.com/xmhrnx/giode/v2/system/update"
 )
 
 // releasesAPI is the repository's latest-release endpoint.
@@ -28,6 +28,7 @@ type Release struct {
 	// Install can replace the app in place.
 	Installable bool
 	feed        *update.Release
+	asset       *asset
 }
 
 // Checker checks for and installs updates.
@@ -43,7 +44,7 @@ func New(current string) *Checker {
 	if u.Version == "" {
 		u.Version = current
 	}
-	return &Checker{Current: current, client: &http.Client{Timeout: 20 * time.Second}, updater: u}
+	return &Checker{Current: current, client: &http.Client{Timeout: 15 * time.Minute}, updater: u}
 }
 
 // ErrDevBuild means the running build has no version to compare.
@@ -99,11 +100,12 @@ func (c *Checker) latestOnGitHub(ctx context.Context) (*Release, error) {
 
 func parseLatest(body []byte, current string) (*Release, error) {
 	var gh struct {
-		Tag     string `json:"tag_name"`
-		Body    string `json:"body"`
-		HTMLURL string `json:"html_url"`
-		Draft   bool   `json:"draft"`
-		Pre     bool   `json:"prerelease"`
+		Assets  []asset `json:"assets"`
+		Tag     string  `json:"tag_name"`
+		Body    string  `json:"body"`
+		HTMLURL string  `json:"html_url"`
+		Draft   bool    `json:"draft"`
+		Pre     bool    `json:"prerelease"`
 	}
 	if err := json.Unmarshal(body, &gh); err != nil {
 		return nil, err
@@ -112,7 +114,7 @@ func parseLatest(body []byte, current string) (*Release, error) {
 	if gh.Draft || gh.Pre || v == "" || !update.Newer(v, normalize(current)) {
 		return nil, nil
 	}
-	return &Release{Version: v, Notes: gh.Body, URL: gh.HTMLURL}, nil
+	return &Release{Version: v, Notes: gh.Body, URL: gh.HTMLURL, asset: chooseAsset(gh.Assets, gh.Tag, runtime.GOOS, runtime.GOARCH)}, nil
 }
 
 // normalize turns "v1.2.3.45" (four-part tags carry the build number)
@@ -124,17 +126,4 @@ func normalize(tag string) string {
 		parts = parts[:3]
 	}
 	return strings.Join(parts, ".")
-}
-
-// Install downloads an installable release and replaces the app; on
-// success it restarts and doesn't return.
-func (c *Checker) Install(ctx context.Context, r *Release, progress func(done, total int64)) error {
-	if r == nil || !r.Installable || r.feed == nil {
-		return errors.New("this release can't be installed automatically; download it from the release page")
-	}
-	dl, err := c.updater.Download(ctx, r.feed, progress)
-	if err != nil {
-		return err
-	}
-	return dl.Install()
 }

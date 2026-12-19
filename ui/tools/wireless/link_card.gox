@@ -1,0 +1,56 @@
+package wireless
+
+import (
+	"errors"
+	"fmt"
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/wifi"
+	"github.com/xmhrnx/middlelan/ui/charts"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/visual"
+	"strconv"
+)
+
+func (w *wifiTool) linkCard() giode.Element {
+	switch {
+	case w.link == nil:
+		return <panels.Card title={localize.T("This connection")} action={nil}>
+			       <row style={{Gap: 8, Align: giode.AlignCenter}}>
+				       <spinner style={{Width: 14, Color: "theme.primary"}} />
+				       <text props={localize.T("Reading Wi-Fi…")} style={palette.StyleMuted} />
+			       </row>
+		       </panels.Card>
+	case errors.Is(w.linkErr, wifi.ErrNotWiFi):
+		return <panels.Card title={localize.T("This connection")} action={nil}>{panels.EmptyState("wifi", localize.T("Not on Wi-Fi"), localize.T("This device is connected by cable, or Wi-Fi is off."), nil)}</panels.Card>
+	case errors.Is(w.linkErr, wifi.ErrUnsupported):
+		return <panels.Card title={localize.T("This connection")} action={nil}>{panels.EmptyState("wifi", localize.T("Wi-Fi details aren't available"), localize.T("This system doesn't report Wi-Fi details to apps."), nil)}</panels.Card>
+	case w.linkErr != nil && !errors.Is(w.linkErr, wifi.ErrNeedsLocation):
+		return panels.NoticeBanner("shield-alert", localize.T("Couldn't read Wi-Fi: {error}", "error", w.linkErr.Error()), "theme.warning", nil)
+	}
+	l := *w.link
+	kids := []giode.Element{}
+	if weak, why := wifi.Weak(l.Security); weak {
+		kids = append(kids, panels.NoticeBanner("shield-alert", localize.T(why), "theme.danger", nil))
+	}
+	q := l.Quality
+	tone := giode.Color("theme.success")
+	switch {
+	case q < 40:
+		tone = "theme.danger"
+	case q < 65:
+		tone = "theme.warning"
+	}
+	kids = append(kids,
+		<panels.ResponsiveGrid minCell={150} maxCols={4} gap={12}>
+			<visual.StatTile icon="wifi" label={localize.T("Network")} value={localize.NonEmpty(l.SSID, localize.T("Hidden name"))} note={l.BSSID} accent="theme.primary" />
+			<visual.StatTile icon="signal" label={localize.T("Signal")} value={fmt.Sprintf("%d dBm", l.SignalDBm)} note={localize.T("{percent}% quality", "percent", q)} accent={tone} />
+			<visual.StatTile icon="radio" label={localize.T("Channel")} value={strconv.Itoa(l.Channel)} note={localize.NonEmpty(l.Band, "—")} accent="theme.accent" />
+			<visual.StatTile icon="lock" label={localize.T("Security")} value={string(l.Security)} note={rateText(l)} accent="theme.info" />
+		</panels.ResponsiveGrid>,
+		<text props={localize.T("Signal over time")} style={palette.StyleLabel} />,
+		charts.Sparkline(w.signal, -1, 80, tone),
+	)
+	return <panels.Card title={localize.T("This connection")} action={nil}>{...kids}</panels.Card>
+}

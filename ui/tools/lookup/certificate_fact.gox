@@ -1,0 +1,14 @@
+package lookup
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+func certificateFact(label, value string) giode.Element {
+	return <row style={{Gap: 12, Width: -1, Padding: giode.SymmetricInset(0, 4), Wrap: giode.WrapNoWrap}}>
+		       <text props={label} style={{Color: "theme.muted", FontSize: palette.SizeSmall, Width: 120}} />
+		       <text props={localize.NonEmpty(value, "—")} style={{Color: "theme.text", FontSize: palette.SizeSmall, FlexGrow: 1}} />
+	       </row>
+}

@@ -1,0 +1,52 @@
+package wireless
+
+import (
+	"errors"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/wifi"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+func (w *wifiTool) networksCard() giode.Element {
+	switch {
+	case errors.Is(w.scanErr, wifi.ErrNotWiFi), errors.Is(w.scanErr, wifi.ErrUnsupported):
+		return nil // the connection card already says why
+	case w.scanErr != nil && !errors.Is(w.scanErr, wifi.ErrNeedsLocation):
+		return <panels.Card title={localize.T("Nearby networks")} action={w.rescan}>
+			       <text props={localize.T("Couldn't scan: {error}", "error", w.scanErr.Error())} style={palette.StyleMuted} />
+		       </panels.Card>
+	}
+	rows := []giode.Element{}
+	for i, n := range w.nets {
+		if i == 25 {
+			break
+		}
+		badge := <visual.Pill text={string(n.Security)} fg="theme.muted" />
+		if weak, _ := wifi.Weak(n.Security); weak {
+			badge = <visual.Pill text={string(n.Security)} fg="theme.danger" />
+		}
+		name := localize.NonEmpty(n.SSID, localize.T("Hidden network"))
+		if n.Connected {
+			name += "  ·  " + localize.T("connected")
+		}
+		rows = append(rows, <row style={{Gap: 12, Align: giode.AlignCenter, Width: -1, Padding: giode.SymmetricInset(2, 6), Wrap: giode.WrapNoWrap}}>
+			                    {signalBars(n.Quality)}
+			                    <stack style={{Gap: 2, FlexGrow: 1, Width: -1}}>
+				                    <text props={name} style={{Color: "theme.text", FontSize: palette.SizeBody, TextOverflow: giode.TextOverflowEllipsis}} />
+				                    <text props={localize.T("{band} · channel {channel} · {signal} dBm", "band", localize.NonEmpty(n.Band, "?"), "channel", n.Channel, "signal", n.SignalDBm)} style={palette.StyleMuted} />
+			                    </stack>
+			                    {badge}
+		                    </row>)
+	}
+	if len(rows) == 0 {
+		rows = append(rows, <text props={localize.T("Scanning…")} style={palette.StyleMuted} />)
+	}
+	sub := w.rescan
+	return <panels.Card title={localize.T("Nearby networks")} action={sub}>
+		       <stack style={{Width: -1}}>{...panels.WithDividers(rows)}</stack>
+	       </panels.Card>
+}

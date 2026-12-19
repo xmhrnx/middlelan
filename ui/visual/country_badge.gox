@@ -1,0 +1,29 @@
+package visual
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/geo"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+// CountryBadge shows a country code (or the kind of address) in a tile;
+// the bundled fonts have no flag emoji, so codes stand in for flags.
+func CountryBadge(cc string, scope geo.Scope) giode.Element {
+	label, c := cc, giode.Color("theme.info")
+	switch {
+	case scope == geo.ScopePrivate || scope == geo.ScopeLinkLocal:
+		label, c = "LAN", "theme.success"
+	case scope == geo.ScopeLoopback:
+		label, c = "PC", "theme.muted"
+	case scope == geo.ScopeMulticast:
+		label, c = "ALL", "theme.warning"
+	case label == "":
+		label, c = "··", "theme.muted"
+	}
+	return <box style={{
+		       Width: 36, Height: 28, BorderRadius: 8, Background: giode.Mix(c, "theme.surface", 0.15),
+		       Align: giode.AlignCenter, Justify: giode.JustifyCenter,
+	       }}>
+		       <text props={label} style={{Color: c, FontSize: palette.SizeTiny, FontWeight: giode.FontWeightBold}} />
+	       </box>
+}

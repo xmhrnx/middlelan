@@ -1,0 +1,51 @@
+package navigation
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/session"
+)
+
+// BottomNav is the phone navigation bar.
+type BottomNav struct {
+	shell *session.State
+	items []*giode.PressableElement
+}
+
+func NewBottomNav(sh *session.State) *BottomNav {
+	b := &BottomNav{shell: sh}
+	for _, n := range session.NavItems {
+		if !n.Compact {
+			continue
+		}
+		n := n
+		item := <pressable props={func(s giode.PressState) giode.Element {
+			        active := sh.Current == n.Screen || (n.Screen == session.ScreenApps && (sh.Current == session.ScreenAppDetail || sh.Current == session.ScreenConnections))
+			        fg, bg := giode.Color("theme.muted"), giode.Color("transparent")
+			        if active {
+				        fg, bg = "theme.primary", palette.ColSelected
+			        }
+			        return <stack style={{Align: giode.AlignCenter, Gap: 3, Padding: giode.SymmetricInset(4, 8), Width: -1}}>
+				               <box style={{Padding: giode.SymmetricInset(14, 4), BorderRadius: 99, Background: bg}}>
+					               <icon props={n.Icon} style={{Width: 20, Color: fg}} />
+				               </box>
+				               <text props={localize.T(n.Label)} style={{Color: fg, FontSize: palette.SizeTiny, FontWeight: giode.FontWeightMedium}} />
+			               </stack>
+		        }} style={{FlexGrow: 1}} onClick={func(giode.ClickEvent) { sh.Navigate(n.Screen) }} />
+		localize.Localized(func() { item.Label(localize.T(n.Label)) })
+		b.items = append(b.items, item)
+	}
+	return b
+}
+
+func (b *BottomNav) View() giode.Element {
+	kids := make([]giode.Element, len(b.items))
+	for i, it := range b.items {
+		kids[i] = it
+	}
+	return <stack style={{Width: -1}}>
+		       <box style={{Width: -1, Height: 1, Background: "theme.border"}} />
+		       <row style={{Width: -1, Wrap: giode.WrapNoWrap, Background: palette.ColSidebar, Padding: giode.SymmetricInset(6, 4)}}>{...kids}</row>
+	       </stack>
+}

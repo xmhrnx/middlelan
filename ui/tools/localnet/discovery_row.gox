@@ -1,0 +1,17 @@
+package localnet
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+func discoveryRow(icon, title, sub string) giode.Element {
+	return <row style={{Gap: 12, Align: giode.AlignCenter, Width: -1, Padding: giode.SymmetricInset(2, 7), Wrap: giode.WrapNoWrap}}>
+		       <visual.IconBadge icon={icon} c="theme.accent" size={30} />
+		       <stack style={{Gap: 2, FlexGrow: 1, Width: -1}}>
+			       <text props={title} style={{Color: "theme.text", FontSize: palette.SizeBody, FontWeight: giode.FontWeightMedium, TextOverflow: giode.TextOverflowEllipsis}} />
+			       <text props={sub} style={{Color: "theme.muted", FontSize: palette.SizeTiny, TextOverflow: giode.TextOverflowEllipsis}} />
+		       </stack>
+	       </row>
+}

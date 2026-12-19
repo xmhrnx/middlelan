@@ -3,7 +3,9 @@ package main
 import (
 	"log"
 
-	"github.com/xmhrnx/giode"
+	"github.com/xmhrnx/giode/v2/system/power"
+
+	"github.com/xmhrnx/giode/v2"
 
 	"github.com/xmhrnx/middlelan/internal/settings"
 )
@@ -20,7 +22,7 @@ func applyKeepAlive(app *giode.App, s settings.Settings) {
 	}
 	switch {
 	case s.KeepAliveAndroid && releaseKeepAlive == nil:
-		release, err := app.KeepAlive("Monitoring your network")
+		release, err := power.KeepAlive(app, "Monitoring your network")
 		if err != nil {
 			log.Printf("keep alive: %v", err)
 			return

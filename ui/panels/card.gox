@@ -1,0 +1,20 @@
+package panels
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+// Card is a rounded surface with an optional title row.
+func Card(title string, action giode.Element, body ...giode.Element) giode.Element {
+	kids := make([]giode.Element, 0, len(body)+1)
+	if title != "" || action != nil {
+		head := []giode.Element{<text props={title} style={{Color: "theme.text", FontSize: 15, FontWeight: giode.FontWeightSemiBold, FlexGrow: 1}} />}
+		if action != nil {
+			head = append(head, action)
+		}
+		kids = append(kids, <row style={{Align: giode.AlignCenter, Gap: 8, Wrap: giode.WrapNoWrap}}>{...head}</row>)
+	}
+	kids = append(kids, body...)
+	return <giode.Card style={palette.StyleCard}>{...kids}</giode.Card>
+}

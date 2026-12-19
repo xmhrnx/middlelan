@@ -1,0 +1,29 @@
+package navigation
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	props "github.com/xmhrnx/giode/v2/ui/styles/properties"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/session"
+)
+
+// itemView draws a page link; hovering shows its keyboard shortcut.
+func (sb *Sidebar) itemView(n session.NavItem, hint string, s giode.PressState) giode.Element {
+	active := sb.shell.Current == n.Screen || (n.Screen == session.ScreenApps && sb.shell.Current == session.ScreenAppDetail)
+	bg, fg, ic := giode.Color("transparent"), giode.Color("theme.muted"), giode.Color("theme.muted")
+	switch {
+	case active:
+		bg, fg, ic = palette.ColSelected, "theme.text", "theme.primary"
+	case s.Hovered:
+		bg, fg = palette.ColHover, "theme.text"
+	}
+	return <row style={{
+		       Align: giode.AlignCenter, Gap: 12, Padding: giode.SymmetricInset(12, 10), Background: bg, BorderRadius: 10, Width: -1, Wrap: giode.WrapNoWrap,
+	       }}>
+		       <box style={{Width: 3, Height: 18, BorderRadius: 2, Background: map[bool]giode.Color{true: "theme.primary", false: "transparent"}[active]}} />
+		       <icon props={n.Icon} style={{Width: 18, Color: ic}} />
+		       <text props={localize.T(n.Label)} style={{Color: fg, FontSize: palette.SizeBody, FontWeight: giode.FontWeightMedium, FlexGrow: 1}} />
+		       <text props={hint} style={{Color: "theme.muted", FontSize: palette.SizeTiny, Visibility: map[bool]props.Visibility{true: "", false: giode.VisibilityHidden}[s.Hovered]}} />
+	       </row>
+}

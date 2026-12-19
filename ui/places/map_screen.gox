@@ -1,0 +1,108 @@
+package places
+
+import (
+	"math"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/scroll"
+	"github.com/xmhrnx/giode/v2/ui/components/segmented"
+	"github.com/xmhrnx/middlelan/internal/geo"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/destinations"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+// MapScreen shows where in the world the computer's traffic goes.
+type MapScreen struct {
+	shell  *session.State
+	scroll *scroll.Scroll
+	scope  *segmented.Control
+}
+
+func NewMapScreen(sh *session.State) *MapScreen {
+	m := &MapScreen{shell: sh}
+	m.scope = controls.Segmented("Live", "This session")
+	m.scroll = <scroll props={m.content} style={{Width: -1, Height: -1, ScrollBar: giode.ScrollBar{AutoHide: true, Width: 6}}} />
+	return m
+}
+
+func (m *MapScreen) View() giode.Element { return m.scroll }
+
+// country is traffic summed per country.
+type country struct {
+	name, cc string
+	bytes    uint64
+	conns    int
+	owners   map[string]bool
+}
+
+func (m *MapScreen) content() giode.Element {
+	snap := m.shell.Services.Collector.Snapshot()
+	dests := destinations.GroupDestinations(snap.Apps, m.shell.Services.Resolver, m.scope.Selected() == 0)
+	var peak float64
+	for _, d := range dests {
+		peak = math.Max(peak, float64(d.Bytes)+float64(d.Conns)*1000)
+	}
+	markers := []mapMarker{}
+	countries := map[string]*country{}
+	located, public := 0, 0
+	for _, d := range dests {
+		if d.Scope != geo.ScopePublic {
+			continue
+		}
+		public++
+		if d.Located {
+			located++
+			w := 0.0
+			if peak > 0 {
+				w = math.Log1p(float64(d.Bytes)+float64(d.Conns)*1000) / math.Log1p(peak)
+			}
+			c := palette.ColDown
+			if len(d.Apps) > 2 {
+				c = palette.ColUp
+			}
+			markers = append(markers, mapMarker{lat: d.Lat, lon: d.Lon, weight: w, color: c})
+		}
+		key := d.Country
+		if key == "" {
+			key = localize.T("Unknown")
+		}
+		c := countries[key]
+		if c == nil {
+			c = &country{name: key, cc: d.CC, owners: map[string]bool{}}
+			countries[key] = c
+		}
+		c.bytes += d.Bytes
+		c.conns += d.Conns
+		c.owners[d.Owner] = true
+	}
+	var home *mapMarker
+	if h, ok := m.shell.Home(); ok {
+		home = &mapMarker{lat: h.Lat, lon: h.Lon}
+	}
+	subtitle := localize.Plural(public, "remote network", "remote networks")
+	if !m.shell.Services.Settings.Get().OnlineLookups {
+		subtitle += " · " + localize.T("locations are off in Settings")
+	} else if located < public {
+		subtitle += " · " + localize.T("locating {count}…", "count", public-located)
+	}
+	return <panels.PageBody>
+		       <panels.PageHeader title={localize.T("Map")} subtitle={subtitle}>{m.scope}</panels.PageHeader>
+		       <panels.CardStyled st={giode.Styles{Padding: giode.UniformInset(14)}}>
+			       {worldMap(markers, home)}
+			       <row style={{Gap: 16, Align: giode.AlignCenter}}>
+				       {visual.LegendDot(localize.T("You"), "theme.success")}
+				       {visual.LegendDot(localize.T("Destination"), palette.ColDown)}
+				       {visual.LegendDot(localize.T("Shared by 3+ apps"), palette.ColUp)}
+			       </row>
+		       </panels.CardStyled>
+		       <panels.ResponsiveGrid minCell={380} maxCols={2} gap={18}>
+			       {m.countryList(countries)}
+			       {m.ownerList(dests)}
+		       </panels.ResponsiveGrid>
+	       </panels.PageBody>
+}

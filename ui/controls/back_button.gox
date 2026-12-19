@@ -1,0 +1,14 @@
+package controls
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+// BackButton is a ghost button with a back chevron, in the language.
+func BackButton(label string, onClick func()) *giode.ButtonElement {
+	b := <giode.Button props={label} style={palette.StyleGhost} variant={giode.VariantGhost} onClick={onClick} />
+	localize.Localized(func() { b.Label(localize.T(label)).Icon(<icon props={localize.ChevronBack()} style={{Width: 16}} />) })
+	return b
+}

@@ -1,0 +1,33 @@
+package devices
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/panels"
+)
+
+func (d *DevicesScreen) networkCard() giode.Element {
+	ni := d.shell.NetInfo.Load()
+	pub := d.shell.Public.Load()
+
+	var local, gw, subnet, public, isp string
+	if ni != nil {
+		local, gw, subnet = ni.LocalIP, ni.Gateway, ni.Subnet
+	}
+	if pub != nil {
+		public = pub.IP
+		isp = pub.ISP
+		if isp == "" {
+			isp = pub.Org
+		}
+	}
+	return <panels.CardStyled st={giode.Styles{}}>
+		       <panels.ResponsiveGrid minCell={140} maxCols={5} gap={14}>
+			       {networkItem(localize.T("This device"), local)}
+			       {networkItem(localize.T("Router"), gw)}
+			       {networkItem(localize.T("Subnet"), subnet)}
+			       {networkItem(localize.T("Public IP"), public)}
+			       {networkItem(localize.T("Provider"), isp)}
+		       </panels.ResponsiveGrid>
+	       </panels.CardStyled>
+}

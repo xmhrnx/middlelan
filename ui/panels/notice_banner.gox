@@ -1,0 +1,23 @@
+package panels
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+// NoticeBanner is an inline message with an optional action.
+func NoticeBanner(icon, text string, tone giode.Color, action giode.Element) giode.Element {
+	kids := []giode.Element{
+		<icon props={icon} style={{Width: 18, Color: tone}} />,
+		<text props={text} style={{Color: "theme.text", FontSize: palette.SizeSmall, FlexGrow: 1}} />,
+	}
+	if action != nil {
+		kids = append(kids, action)
+	}
+	return <alert style={{FlexDirection: giode.FlexDirectionRow,
+		       Align: giode.AlignCenter, Gap: 12, Padding: giode.SymmetricInset(14, 12), Width: -1, Wrap: giode.WrapNoWrap,
+		       Background: giode.Mix(tone, "theme.surface", 0.1), BorderRadius: 12, BorderWidth: 1, BorderColor: giode.Mix(tone, "theme.surface", 0.35),
+	       }}>
+		       {...kids}
+	       </alert>
+}

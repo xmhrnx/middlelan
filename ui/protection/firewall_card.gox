@@ -1,0 +1,47 @@
+package protection
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+)
+
+func (s *SecurityScreen) firewallCard() giode.Element {
+	fw := s.shell.Services.Firewall
+	if fw == nil {
+		return nil
+	}
+	st := fw.Status()
+	caps := fw.Capabilities()
+	s.fwSwitch.SetChecked(st.Enabled)
+	kids := []giode.Element{
+		s.fwSwitch,
+		<text props={localize.T("Off by default. MiddleMan never changes your system's firewall defaults: it only adds the block rules you create here, and turning it off removes all of them.") + " " + caps.Backend + "."} style={palette.StyleMuted} />,
+	}
+	if s.busy {
+		kids = append(kids, <row style={{Gap: 8, Align: giode.AlignCenter}}>
+			                    <spinner style={{Width: 14, Color: "theme.primary"}} />
+			                    <text props={localize.T("Applying…")} style={palette.StyleMuted} />
+		                    </row>)
+	}
+	if st.SystemFirewallOff {
+		kids = append(kids, panels.NoticeBanner("shield-alert", localize.T("Your system's firewall is turned off, so these rules have no effect. MiddleMan won't turn it on for you."), "theme.warning", nil))
+	}
+	for _, e := range st.Errors {
+		kids = append(kids, panels.NoticeBanner("info", e, "theme.warning", nil))
+	}
+	if st.Enabled {
+		kids = append(kids, s.ask)
+	}
+	rules := fw.Rules()
+	rows := []giode.Element{}
+	for _, r := range rules {
+		rows = append(rows, ruleRow(s.shell, r))
+	}
+	if len(rows) == 0 {
+		rows = append(rows, <text props={localize.T("No rules yet. Block a program from its page, or an address from an alert.")} style={palette.StyleMuted} />)
+	}
+	kids = append(kids, <text props={localize.T("Rules")} style={palette.StyleLabel} />, <stack style={{Width: -1}}>{...panels.WithDividers(rows)}</stack>)
+	return <panels.Card title={localize.T("Firewall")} action={nil}>{...kids}</panels.Card>
+}

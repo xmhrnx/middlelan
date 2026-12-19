@@ -1,0 +1,17 @@
+package speed
+
+import (
+	"math"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+)
+
+// Expand the dial for fast connections while keeping slow speeds readable.
+func speedGauge(mbps float64, label string, c giode.Color) giode.Element {
+	limit := math.Pow(10, math.Ceil(math.Log10(max(10, mbps))))
+	chart := <gaugeChart value={mbps} low={0} high={limit} title={label} height={220} animate={false} />
+	return chart.
+		SetGauge(mbps, 0, limit, giode.ChartBand{To: limit, Color: string(c)}).
+		Y(giode.ChartAxis{Format: func(v float64) string { return localize.TrimRate(v) + " Mbps" }})
+}

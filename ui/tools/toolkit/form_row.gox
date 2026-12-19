@@ -1,0 +1,12 @@
+package toolkit
+
+import (
+	"github.com/xmhrnx/giode/v2"
+)
+
+// FormRow lays out a field and its button side by side.
+func FormRow(kids ...giode.Element) giode.Element {
+	out := []giode.Element{<box style={{FlexGrow: 1, MinWidth: 200, Width: -1}}>{kids[0]}</box>}
+	out = append(out, kids[1:]...)
+	return <row style={{Gap: 10, Align: giode.AlignCenter, Width: -1, Wrap: giode.WrapNoWrap}}>{...out}</row>
+}

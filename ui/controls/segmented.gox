@@ -1,0 +1,13 @@
+package controls
+
+import (
+	"github.com/xmhrnx/giode/v2/ui/components/segmented"
+	"github.com/xmhrnx/middlelan/ui/localize"
+)
+
+// Segmented is a segmented control whose labels follow the language.
+func Segmented(labels ...string) *segmented.Control {
+	c := <input.segmented options={append([]string(nil), labels...)} />
+	localize.Localized(func() { translateInto(c.Options(), labels) })
+	return c
+}

@@ -1,0 +1,147 @@
+package speed
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/dropdown"
+	"github.com/xmhrnx/giode/v2/ui/components/input"
+	"github.com/xmhrnx/giode/v2/ui/components/toggle"
+	"github.com/xmhrnx/middlelan/internal/nettools"
+	"github.com/xmhrnx/middlelan/internal/settings"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/tools/toolkit"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+// speedTool measures the internet connection, keeps every result, and
+// grades the provider against the plan the user pays for.
+type speedTool struct {
+	shell    *session.State
+	run      *giode.ButtonElement
+	runner   toolkit.ToolRunner
+	update   nettools.SpeedUpdate
+	result   *nettools.SpeedResult
+	err      string
+	schedule *toggle.Switch
+	every    *dropdown.Select
+	planDown *input.Input
+	planUp   *input.Input
+}
+
+var speedIntervals = []int{1, 3, 6, 12, 24}
+
+func NewSpeedTool(sh *session.State) *speedTool {
+	s := &speedTool{shell: sh, runner: toolkit.ToolRunner{Shell: sh}}
+	s.run = toolkit.RunButton("Start test", s.start, &s.runner)
+	cur := sh.Services.Settings.Get()
+	s.schedule = controls.Switch("Test automatically", giode.Styles{Color: "theme.text", Width: -1},
+		func(on bool) { sh.UpdateSettings(func(st *settings.Settings) { st.ScheduledSpeedTests = on }) })
+	s.schedule.SetChecked(cur.ScheduledSpeedTests)
+	s.every = controls.Select(palette.StyleField.With(giode.Styles{Width: 170}), "Every hour", "Every 3 hours", "Every 6 hours", "Every 12 hours", "Once a day").
+		OnChange(func(i int) { sh.UpdateSettings(func(st *settings.Settings) { st.SpeedEveryHours = speedIntervals[i] }) })
+	for i, h := range speedIntervals {
+		if h == cur.SpeedEveryHours {
+			s.every.SetSelected(i)
+		}
+	}
+	plan := func(placeholder string, v float64, set func(*settings.Settings, float64)) *input.Input {
+		in := controls.TextInput(placeholder, palette.StyleField.With(giode.Styles{Width: 150})).Keyboard(giode.KeyboardNumeric)
+		if v > 0 {
+			in.SetText(strconv.FormatFloat(v, 'f', -1, 64))
+		}
+		in.OnChange(func(text string) {
+			f, err := strconv.ParseFloat(strings.TrimSpace(text), 64)
+			if err != nil || f < 0 {
+				f = 0
+			}
+			sh.UpdateSettings(func(st *settings.Settings) { set(st, f) })
+		})
+		return in
+	}
+	s.planDown = plan(localize.Msg("Download Mbps"), cur.PlanDownMbps, func(st *settings.Settings, f float64) { st.PlanDownMbps = f })
+	s.planUp = plan(localize.Msg("Upload Mbps"), cur.PlanUpMbps, func(st *settings.Settings, f float64) { st.PlanUpMbps = f })
+	return s
+}
+
+func (s *speedTool) SetTarget(string) {}
+
+func (s *speedTool) start() {
+	s.update, s.result, s.err = nettools.SpeedUpdate{}, nil, ""
+	s.runner.Start(func(ctx context.Context) {
+		res, err := nettools.SpeedTest(ctx, func(u nettools.SpeedUpdate) {
+			s.runner.Post(func() { s.update = u })
+		})
+		if err == nil {
+			if serr := s.shell.RecordSpeed(res, false); serr != nil {
+				err = serr
+			}
+		}
+		s.runner.Post(func() {
+			if err != nil {
+				if ctx.Err() == nil {
+					s.err = err.Error()
+				}
+				return
+			}
+			s.result = &res
+		})
+	})
+}
+
+func (s *speedTool) View(t *toolkit.ToolPage, info toolkit.ToolInfo) giode.Element {
+	mbps, label, c := 0.0, localize.T("Ready"), palette.ColDown
+	switch {
+	case s.runner.Running:
+		mbps, label = s.update.Mbps, localize.T(speedPhases[s.update.Phase.String()])
+		if s.update.Phase == nettools.PhaseUpload {
+			c = palette.ColUp
+		}
+	case s.result != nil:
+		mbps, label = s.result.DownloadMbps, localize.T("Download")
+	}
+	hero := <panels.CardStyled st={giode.Styles{Align: giode.AlignCenter, Gap: 16, Padding: giode.UniformInset(24)}}>
+		        {speedGauge(mbps, label, c)}
+		        <box style={{Width: 280}}>
+			        <progress value={float32(s.update.Progress)} style={{Color: c, Background: palette.ColGrid, Height: 4}} />
+		        </box>
+		        {toolkit.SyncRunLabel(s.run, "Start test", &s.runner)}
+		        <text props={localize.T("Uses Cloudflare's speed test servers. A test transfers about 100 MB.")} style={palette.StyleMuted} />
+	        </panels.CardStyled>
+	results := []giode.Element{hero}
+	if s.err != "" {
+		results = append(results, panels.NoticeBanner("shield-alert", localize.T("The test failed: {error}", "error", s.err), "theme.danger", nil))
+	}
+	if r := s.result; r != nil {
+		results = append(results, <panels.ResponsiveGrid minCell={150} maxCols={4} gap={12}>
+			                          <visual.StatTile icon="arrow-down" label={localize.T("Download")} value={fmt.Sprintf("%.1f Mbps", r.DownloadMbps)} note="" accent={palette.ColDown} />
+			                          <visual.StatTile icon="arrow-up" label={localize.T("Upload")} value={fmt.Sprintf("%.1f Mbps", r.UploadMbps)} note="" accent={palette.ColUp} />
+			                          <visual.StatTile icon="activity" label={localize.T("Latency")} value={fmt.Sprintf("%.0f ms", r.LatencyMs)} note={localize.T("Idle round trip")} accent="theme.success" />
+			                          <visual.StatTile icon="signal" label={localize.T("Jitter")} value={fmt.Sprintf("%.1f ms", r.JitterMs)} note={localize.T("Latency variation")} accent="theme.warning" />
+		                          </panels.ResponsiveGrid>)
+	}
+	results = append(results, s.reportCard(), s.scheduleCard(), s.historyCard())
+	return t.ToolFrame(info, nil, results...)
+}
+
+// speedPhases name the speed test's phases (nettools' SpeedPhase.String).
+var speedPhases = map[string]string{
+	"latency": localize.Msg("Latency"), "download": localize.Msg("Download"), "upload": localize.Msg("Upload"), "done": localize.Msg("Done"), "unknown": localize.Msg("Ready"),
+}
+
+// reportSummaries are speedlog's report summaries, translated where
+// they're shown.
+var _ = []string{
+	localize.Msg("Run a few speed tests to see how your connection holds up."),
+	localize.Msg("Set your plan's speed to see whether your provider delivers it."),
+	localize.Msg("Your provider delivers what you pay for."),
+	localize.Msg("Mostly close to your plan, with some slow periods."),
+	localize.Msg("Well below your plan. Worth raising with your provider, with this report as evidence."),
+}

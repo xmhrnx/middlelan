@@ -1,0 +1,16 @@
+package devices
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+func networkItem(label, value string) giode.Element {
+	if value == "" {
+		value = "—"
+	}
+	return <stack style={{Gap: 4}}>
+		       <text props={label} style={palette.StyleLabel} />
+		       <text props={value} style={{Color: "theme.text", FontSize: palette.SizeBody, FontWeight: giode.FontWeightMedium}} />
+	       </stack>
+}

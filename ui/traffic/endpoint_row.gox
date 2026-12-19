@@ -1,0 +1,65 @@
+package traffic
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/geo"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/visual"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// EndpointRow shows one remote address: who it is, where, and how much
+// traffic went there.
+func EndpointRow(info geo.Info, port int, proto string, bytes uint64, active bool, lastSeen, now time.Time) giode.Element {
+	title := info.Name()
+	details := []string{}
+	if info.Domain != "" && info.Host != "" && info.Host != info.Domain {
+		details = append(details, info.Host)
+	}
+	if o := info.Owner(); o != "" {
+		details = append(details, o)
+	}
+	if p := localize.PlaceName(info.Place()); p != "" {
+		details = append(details, p)
+	}
+	details = append(details, strings.ToUpper(strings.TrimSuffix(proto, "6"))+" "+ServiceLabel(port))
+	status := <visual.Pill text={localize.T("Active")} fg="theme.success" />
+	if !active {
+		status = <text props={localize.FormatAgo(lastSeen, now)} style={palette.StyleMuted} />
+	}
+	right := []giode.Element{status}
+	if bytes > 0 {
+		right = append(right, <text props={localize.FormatBytes(bytes)} style={{Color: "theme.text", FontSize: palette.SizeSmall, FontWeight: giode.FontWeightMedium}} />)
+	}
+	return <row style={{Align: giode.AlignCenter, Gap: 12, Padding: giode.SymmetricInset(4, 8), Width: -1, Wrap: giode.WrapNoWrap}}>
+		       {visual.CountryBadge(info.CountryCode, info.Scope)}
+		       <stack style={{Gap: 3, FlexGrow: 1, Width: -1}}>
+			       <text props={title} style={{Color: "theme.text", FontSize: palette.SizeBody, FontWeight: giode.FontWeightMedium, TextOverflow: giode.TextOverflowEllipsis}} />
+			       <text props={strings.Join(details, " · ")} style={{Color: "theme.muted", FontSize: palette.SizeTiny, TextOverflow: giode.TextOverflowEllipsis}} />
+			       <text props={localize.EndpointLabel(info.IP, port)} style={{Color: "theme.muted", FontSize: palette.SizeTiny, FontFamily: palette.FontMono}} />
+		       </stack>
+		       <stack style={{Align: giode.AlignEnd, Gap: 4}}>{...right}</stack>
+	       </row>
+}
+
+// wellKnown names common ports.
+var wellKnown = map[int]string{
+	20: "FTP data", 21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP", 53: "DNS", 67: "DHCP", 68: "DHCP",
+	80: "HTTP", 110: "POP3", 123: "NTP", 137: "NetBIOS", 138: "NetBIOS", 139: "NetBIOS", 143: "IMAP",
+	161: "SNMP", 389: "LDAP", 443: "HTTPS", 445: "SMB", 465: "SMTPS", 500: "IKE", 514: "Syslog",
+	554: "RTSP", 587: "SMTP", 631: "IPP", 853: "DNS over TLS", 993: "IMAPS", 995: "POP3S", 1194: "OpenVPN",
+	1900: "SSDP", 3306: "MySQL", 3389: "RDP", 3478: "STUN", 4500: "IPsec", 5060: "SIP", 5222: "XMPP",
+	5228: "Google Play", 5353: "mDNS", 5432: "PostgreSQL", 5900: "VNC", 6379: "Redis", 8080: "HTTP alt",
+	8443: "HTTPS alt", 9000: "HTTP alt", 19302: "Google STUN", 27017: "MongoDB", 51820: "WireGuard",
+}
+
+// ServiceLabel is "443 (HTTPS)" or "8123".
+func ServiceLabel(port int) string {
+	if n, ok := wellKnown[port]; ok {
+		return strconv.Itoa(port) + " (" + n + ")"
+	}
+	return strconv.Itoa(port)
+}

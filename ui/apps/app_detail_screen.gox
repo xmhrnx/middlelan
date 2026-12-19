@@ -1,0 +1,89 @@
+package apps
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/copybutton"
+	"github.com/xmhrnx/giode/v2/ui/components/scroll"
+	"github.com/xmhrnx/middlelan/internal/monitor"
+	"github.com/xmhrnx/middlelan/ui/charts"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/visual"
+	"strconv"
+	"time"
+)
+
+// AppDetailScreen shows one program: its traffic, and every place it
+// connects to, now and before.
+type AppDetailScreen struct {
+	shell  *session.State
+	name   string
+	scroll *scroll.Scroll
+	back   *giode.ButtonElement
+	copy   *copybutton.CopyButton
+	block  *giode.ButtonElement
+}
+
+func NewAppDetailScreen(sh *session.State) *AppDetailScreen {
+	d := &AppDetailScreen{shell: sh}
+	d.scroll = <scroll props={d.content} style={{Width: -1, Height: -1, ScrollBar: giode.ScrollBar{AutoHide: true, Width: 6}}} />
+	d.back = controls.BackButton("Apps", func() { sh.Navigate(session.ScreenApps) })
+	d.block = controls.Button("Block", palette.StyleOutline.With(giode.Styles{Color: "theme.danger", BorderColor: palette.ColDangerSoft, Padding: giode.SymmetricInset(12, 7), FontSize: palette.SizeSmall})).
+		Variant(giode.VariantOutlined).Icon(<icon props="ban" style={{Width: 14}} />).OnClick(d.toggleBlock)
+	d.copy = giode.CopyButton(func() string {
+		a, _ := sh.FindApp(d.name)
+		return a.Exe
+	})
+	return d
+}
+
+func (d *AppDetailScreen) Show(name string) {
+	d.name = name
+	d.scroll.ScrollTo(0)
+}
+
+func (d *AppDetailScreen) View() giode.Element { return d.scroll }
+
+func (d *AppDetailScreen) content() giode.Element {
+	a, ok := d.shell.FindApp(d.name)
+	if !ok {
+		a = monitor.App{Name: d.name}
+	}
+	now := time.Now()
+	store := d.shell.Services.Collector.Store()
+	return <panels.PageBody>
+		       <row>{d.back}</row>
+		       {d.header(a)}
+		       <panels.ResponsiveGrid minCell={170} maxCols={4} gap={14}>
+			       <visual.StatTile icon="gauge" label={localize.T("Right now")} value={rateOrDash(a)} note={"↓ " + localize.FormatRate(a.RateRx) + "  ↑ " + localize.FormatRate(a.RateTx)} accent={palette.ColDown} />
+			       <visual.StatTile icon="activity" label={localize.T("Today")} value={localize.FormatBytes(a.TodayRx + a.TodayTx)} note={localize.FormatBytes(a.TodayRx) + " down · " + localize.FormatBytes(a.TodayTx) + " up"} accent="theme.success" />
+			       <visual.StatTile icon="clock" label={localize.T("This session")} value={localize.FormatBytes(a.SessionRx + a.SessionTx)} note={localize.T("Since MiddleMan started")} accent={palette.ColUp} />
+			       <visual.StatTile icon="waypoints" label={localize.T("Connections")} value={strconv.Itoa(a.Active)} note={localize.Plural(a.Listening, "listening port", "listening ports")} accent="theme.warning" />
+		       </panels.ResponsiveGrid>
+		       <panels.ResponsiveGrid minCell={380} maxCols={2} gap={18}>
+			       <panels.Card title={localize.T("Activity")} action={nil}>
+				       {charts.Sparkline(a.History, -1, 110, palette.ColDown)}
+				       <text props={"Last " + strconv.Itoa(len(a.History)) + " samples"} style={palette.StyleMuted} />
+			       </panels.Card>
+			       <panels.Card title={localize.T("Last 7 days")} action={nil}>
+				       <charts.UsageBars days={store.Daily(a.Name, 7, now)} height={110} />
+			       </panels.Card>
+		       </panels.ResponsiveGrid>
+		       {d.liveEndpoints(a, now)}
+		       {d.history(a, now)}
+		       {d.listening(a)}
+	       </panels.PageBody>
+}
+
+func rateOrDash(a monitor.App) string {
+	if !a.KnownBytes {
+		return "—"
+	}
+	return localize.FormatRate(a.RateRx + a.RateTx)
+}
+
+// blockRule returns the ID of the rule blocking the whole app, or "".
+func (d *AppDetailScreen) toggleBlock() { d.shell.ToggleAppBlock(d.name) }

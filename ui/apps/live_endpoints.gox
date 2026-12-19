@@ -1,0 +1,30 @@
+package apps
+
+import (
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/monitor"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/traffic"
+)
+
+func (d *AppDetailScreen) liveEndpoints(a monitor.App, now time.Time) giode.Element {
+	rows := []giode.Element{}
+	for i, e := range a.Endpoints {
+		if i == 60 {
+			break
+		}
+		info := d.shell.Services.Resolver.Get(e.IP)
+		rows = append(rows, session.WithMenu(traffic.EndpointRow(info, e.Port, e.Proto, e.Rx+e.Tx, e.Active, e.LastSeen, now), d.shell.HostMenu(e.IP, localize.NonEmpty(info.Domain, info.Host))))
+	}
+	if len(rows) == 0 {
+		rows = append(rows, panels.EmptyState("globe", localize.T("No connections seen yet"), localize.T("Places this app connects to appear here while MiddleMan runs."), nil))
+	}
+	return <panels.Card title={localize.T("Where it connects")} action={<text props={localize.PluralText("{count} endpoints this session", len(a.Endpoints))} style={palette.StyleMuted} />}>
+		       <stack style={{Gap: 0, Width: -1}}>{...panels.WithDividers(rows)}</stack>
+	       </panels.Card>
+}

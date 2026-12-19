@@ -1,0 +1,124 @@
+package wireless
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sync/atomic"
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/wifi"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/tools/toolkit"
+)
+
+// wifiTool shows the Wi-Fi link (live signal), nearby networks, how
+// crowded each channel is, and warns about weak security.
+type wifiTool struct {
+	shell   *session.State
+	runner  toolkit.ToolRunner
+	link    *wifi.Link
+	linkErr error
+	nets    []wifi.Network
+	scanErr error
+	signal  []float64
+	rescan  *giode.ButtonElement
+	grant   *giode.ButtonElement
+	scanned time.Time
+	// viewed is when the page was last drawn; polling stops soon after the
+	// user leaves it (or hides the window), since each poll runs a system
+	// command.
+	viewed atomic.Int64
+}
+
+func NewWifiTool(sh *session.State) *wifiTool {
+	w := &wifiTool{shell: sh, runner: toolkit.ToolRunner{Shell: sh}}
+	small := palette.StyleOutline.With(giode.Styles{Padding: giode.SymmetricInset(12, 7), FontSize: palette.SizeSmall})
+	w.rescan = controls.Button("Scan again", small).Variant(giode.VariantOutlined).Icon(<icon props="refresh-cw" style={{Width: 14}} />).OnClick(w.start)
+	w.grant = controls.Button("Allow location access", palette.StylePrimary.With(giode.Styles{Padding: giode.SymmetricInset(12, 7), FontSize: palette.SizeSmall})).OnClick(func() {
+		if err := requestLocationPermission(); err != nil {
+			sh.Toast(giode.ToastError, err.Error())
+		}
+	})
+	return w
+}
+
+func (w *wifiTool) SetTarget(string) {}
+
+// start polls the link every 3 seconds and scans every 30 while the page
+// is open (the runner stops when the user leaves or presses Stop).
+func (w *wifiTool) start() {
+	w.runner.Start(func(ctx context.Context) {
+		var lastScan time.Time
+		for {
+			lctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+			l, err := wifi.Current(lctx)
+			cancel()
+			var nets []wifi.Network
+			var serr error
+			scanned := time.Since(lastScan) >= 30*time.Second
+			if scanned {
+				sctx, cancel := context.WithTimeout(ctx, 12*time.Second)
+				nets, serr = wifi.Scan(sctx)
+				cancel()
+				lastScan = time.Now()
+			}
+			w.runner.Post(func() {
+				w.link, w.linkErr = &l, err
+				if err == nil && l.Connected {
+					w.signal = append(w.signal, float64(l.SignalDBm+100))
+					if len(w.signal) > 100 {
+						w.signal = w.signal[len(w.signal)-100:]
+					}
+				}
+				if scanned {
+					w.nets, w.scanErr, w.scanned = nets, serr, time.Now()
+				}
+			})
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(3 * time.Second):
+			}
+			if time.Since(time.Unix(0, w.viewed.Load())) > 10*time.Second {
+				return
+			}
+		}
+	})
+}
+
+func (w *wifiTool) View(t *toolkit.ToolPage, info toolkit.ToolInfo) giode.Element {
+	w.viewed.Store(time.Now().UnixNano())
+	if !w.runner.Running {
+		w.start()
+	}
+	results := []giode.Element{}
+	if errors.Is(w.linkErr, wifi.ErrNeedsLocation) || errors.Is(w.scanErr, wifi.ErrNeedsLocation) {
+		var action giode.Element
+		if session.IsMobile {
+			action = w.grant
+		}
+		results = append(results, panels.NoticeBanner("lock", localize.T("Your system only shows Wi-Fi network names to apps with location access (and location turned on)."), "theme.info", action))
+	}
+	results = append(results, w.linkCard(), w.networksCard(), w.channelsCard())
+	return t.ToolFrame(info, nil, results...)
+}
+
+// weakReasons are wifi.Weak's explanations, translated where shown.
+var _ = []string{
+	localize.Msg("Open network: traffic over the air isn't encrypted, so anyone nearby can read it."),
+	localize.Msg("WEP encryption is broken and can be cracked in minutes; switch the router to WPA2 or WPA3."),
+	localize.Msg("WPA (TKIP) is deprecated and has known attacks; switch the router to WPA2 or WPA3."),
+}
+
+func rateText(l wifi.Link) string {
+	if l.TxRateMbps > 0 {
+		return localize.T("Link {rate} Mbps", "rate", fmt.Sprintf("%.0f", l.TxRateMbps))
+	}
+	return ""
+}

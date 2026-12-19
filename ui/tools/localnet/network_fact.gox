@@ -1,0 +1,16 @@
+package localnet
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+func networkFact(label, value string) giode.Element {
+	if value == "" {
+		value = "—"
+	}
+	return <row style={{Gap: 12, Width: -1, Padding: giode.SymmetricInset(0, 4), Wrap: giode.WrapNoWrap}}>
+		       <text props={label} style={{Color: "theme.muted", FontSize: palette.SizeSmall, Width: 130}} />
+		       <text props={value} style={{Color: "theme.text", FontSize: palette.SizeSmall, FlexGrow: 1}} selectable={"ni-" + label} />
+	       </row>
+}

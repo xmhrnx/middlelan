@@ -1,0 +1,46 @@
+package traffic
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/monitor"
+	"github.com/xmhrnx/middlelan/ui/charts"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+// appRow is one program in a list: its avatar, name, activity and rate.
+// share (0..1) draws a bar of its part of the traffic; negative hides it.
+func appRow(a monitor.App, share float64, s giode.PressState, compact bool) giode.Element {
+	bg := giode.Color("transparent")
+	if s.Hovered || s.Pressed {
+		bg = palette.ColHover
+	}
+	sub := localize.Plural(a.Active, "connection", "connections")
+	if a.Listening > 0 {
+		sub += " · " + localize.Plural(a.Listening, "listening port", "listening ports")
+	}
+	info := []giode.Element{
+		<text props={a.Name} style={{Color: "theme.text", FontSize: palette.SizeBody, FontWeight: giode.FontWeightSemiBold, TextOverflow: giode.TextOverflowEllipsis}} />,
+		<text props={sub} style={{Color: "theme.muted", FontSize: palette.SizeTiny, TextOverflow: giode.TextOverflowEllipsis}} />,
+	}
+	if share >= 0 {
+		info = append(info, ShareBar(share))
+	}
+	kids := []giode.Element{
+		<visual.AppAvatar name={a.Name} size={36} />,
+		<stack style={{Gap: 4, FlexGrow: 1, Width: -1}}>{...info}</stack>,
+	}
+	if !compact && len(a.History) > 1 {
+		kids = append(kids, charts.Sparkline(a.History, 90, 28, palette.ColDown))
+	}
+	rate := "—"
+	if a.KnownBytes {
+		rate = localize.FormatRate(a.RateRx + a.RateTx)
+	}
+	kids = append(kids, <stack style={{Align: giode.AlignEnd, Gap: 3, MinWidth: 84}}>
+		                    <text props={rate} style={{Color: "theme.text", FontSize: palette.SizeSmall, FontWeight: giode.FontWeightSemiBold}} />
+		                    <text props={localize.T("{amount} today", "amount", localize.FormatBytes(a.TodayRx+a.TodayTx))} style={{Color: "theme.muted", FontSize: palette.SizeTiny}} />
+	                    </stack>)
+	return <row style={{Align: giode.AlignCenter, Gap: 12, Padding: giode.SymmetricInset(10, 9), BorderRadius: 12, Background: bg, Width: -1, Wrap: giode.WrapNoWrap}}>{...kids}</row>
+}

@@ -80,8 +80,8 @@ TLS certificate inspector · Wake on LAN · Network info (interfaces, gateway, D
 ISP) · Subnet calculator.
 
 ### Design
-Dark and light themes in graphite and champagne gold, the Inter typeface, and a custom title bar on desktops (traffic lights on
-macOS) instead of the OS frame. Layouts are responsive: a sidebar on desktops and a bottom
+Dark and light themes in graphite and champagne gold, the Inter typeface, and native desktop window frames.
+The title bar and borders follow the palette where supported. Layouts are responsive: a sidebar on desktops and a bottom
 navigation bar on phones.
 In English, Español, Deutsch, Français, Português and فارسی (right to left), following the system language or the one chosen in Settings → Appearance (translations live in `locales/`).
 
@@ -97,18 +97,28 @@ In English, Español, Deutsch, Français, Português and فارسی (right to le
 Without administrator rights, desktops hide the program names of other users' and system
 sockets; MiddleMan labels those sockets *hidden* and offers to restart elevated.
 
-**Updates:** desktop builds check GitHub Releases daily (can be turned off). With a signed
-update feed (`giode update-key`, then `[update]` in giode.toml) they also install updates.
+**Updates:** Desktop builds check for a new release a minute after launch and daily
+after that. Settings → About lets you disable automatic checks and downloads
+or check manually. MiddleMan downloads a matching Windows installer, macOS disk
+image, DEB or RPM to the user cache and verifies its size and GitHub SHA-256
+digest. Choose **Show in folder** to open the package yourself. If no verified
+package is available, use the release page. With a signed Giode feed configured,
+**Install** applies the verified download and restarts the app. Store and mobile
+builds leave updates to their distribution channel.
 
 **Privacy:** usage history stays on the device (90 days). Locating remote IPs uses
 [geojs.io](https://www.geojs.io/) and can be switched off in Settings.
 
 ## Building
 
-You need Go 1.26+ and the Giode CLI:
+Use Go 1.26.10 or newer and the matching Giode v2 CLI. The UI uses GOX.
+Use the CLI for application builds and tests so it can translate the views.
+Plain `go test ./internal/...` still works for the backend.
 
 ```sh
-go install github.com/xmhrnx/giode-cli/cmd/giode@latest
+go install github.com/xmhrnx/giode/v2/cli/cmd/giode@v2.0.26-alpha.1
+giode test ./...        # compile GOX and run the full suite
+giode fmt -check .      # check GOX formatting
 giode doctor            # what this computer still needs per platform
 giode run               # run on this computer
 giode run android       # build, install and launch on a connected phone
@@ -143,7 +153,13 @@ internal/router                  whole-network traffic over UPnP IGD
 internal/speedlog                speed test history and ISP report card
 internal/export, internal/updates  CSV/JSON export; update checks and signed self-update
 internal/settings                preferences
-ui/                              Giode UI: shell, screens, components (one per file)
+ui/                              GOX shell and routing
+ui/session, ui/navigation        shared state, actions, and navigation
+ui/panels, ui/controls, ui/visual shared components
+ui/overview, ui/apps, ui/history  dashboard and usage views
+ui/devices, ui/places             local devices and destination map
+ui/tools/                        tools by function, with shared forms in toolkit/
+ui/protection, ui/preferences     security, settings, and update actions
 ```
 
 ## Icon

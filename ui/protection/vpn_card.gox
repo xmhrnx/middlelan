@@ -1,0 +1,100 @@
+package protection
+
+import (
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/toggle"
+	"github.com/xmhrnx/middlelan/internal/vpn"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+// vpnControl is the on-device VPN switch (Android only): with it on,
+// MiddleMan sees every app's connections and domain names and can block
+// them, all on the device.
+type vpnControl struct {
+	shell    *session.State
+	sw       *toggle.Switch
+	starting bool
+}
+
+func newVPNControl(sh *session.State) *vpnControl {
+	v := &vpnControl{shell: sh}
+	v.sw = controls.Switch(localize.Msg("See and filter every app's connections"), giode.Styles{Color: "theme.text", FontSize: palette.SizeBody, Width: -1}, func(on bool) {
+		if on {
+			v.start()
+		} else if err := vpn.Stop(); err != nil {
+			sh.Toast(giode.ToastError, localize.T("Couldn't stop the VPN: {error}", "error", err.Error()))
+		}
+	})
+	return v
+}
+
+// start asks for the VPN consent if needed, then starts the service. The
+// consent dialog is the system's; this waits for it in the background.
+func (v *vpnControl) start() {
+	if v.starting {
+		return
+	}
+	v.starting = true
+	sh := v.shell
+	go func() {
+		defer sh.Services.App.Post(func() { v.starting = false })
+		granted, err := vpn.Prepare()
+		for deadline := time.Now().Add(90 * time.Second); err == nil && !granted && time.Now().Before(deadline); {
+			time.Sleep(500 * time.Millisecond)
+			granted = vpn.Granted()
+		}
+		switch {
+		case err != nil:
+			sh.Toast(giode.ToastError, localize.T("Couldn't start the VPN: {error}", "error", err.Error()))
+		case !granted:
+			sh.Toast(giode.ToastInfo, localize.T("The VPN needs your permission to start."))
+		default:
+			if err := vpn.Start(); err != nil {
+				sh.Toast(giode.ToastError, localize.T("Couldn't start the VPN: {error}", "error", err.Error()))
+			}
+		}
+		sh.Redraw()
+	}()
+}
+
+// card is the VPN section of the Security page; nil where there's no VPN.
+func (v *vpnControl) card() giode.Element {
+	if !vpn.Supported() {
+		return nil
+	}
+	running := vpn.Default.Running()
+	if !v.starting {
+		v.sw.SetChecked(running)
+	}
+	kids := []giode.Element{
+		v.sw,
+		<text props={localize.T("Android hides other apps' connections. This local VPN relays traffic on the phone itself, never through a server, so MiddleMan can show which app connects where, capture domain names and apply your firewall rules.")} style={palette.StyleMuted} />,
+	}
+	switch {
+	case v.starting:
+		kids = append(kids, <row style={{Gap: 8, Align: giode.AlignCenter}}>
+			                    <spinner style={{Width: 14, Color: "theme.primary"}} />
+			                    <text props={localize.T("Starting…")} style={palette.StyleMuted} />
+		                    </row>)
+	case running:
+		open := 0
+		for _, f := range vpn.Default.Flows() {
+			if !f.Closed {
+				open++
+			}
+		}
+		kids = append(kids, <visual.Pill text={localize.PluralText("Running · {count} open connections", open)} fg="theme.success" />)
+	}
+	if err := vpn.LastError(); err != nil && !running {
+		kids = append(kids, panels.NoticeBanner("shield-alert", localize.T("The VPN stopped: {error}", "error", err.Error()), "theme.warning", nil))
+	}
+	kids = append(kids, <text props={localize.T("Another VPN app can't run at the same time; Android allows one VPN.")} style={palette.StyleMuted} />)
+	return <panels.Card title={localize.T("On-device VPN")} action={nil}>{...kids}</panels.Card>
+}

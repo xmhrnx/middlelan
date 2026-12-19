@@ -1,0 +1,31 @@
+package protection
+
+import (
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/panels"
+)
+
+func (s *SecurityScreen) alertsCard() giode.Element {
+	sh := s.shell
+	if sh.Services.Alerts == nil {
+		return nil
+	}
+	list := sh.Services.Alerts.List()
+	rows := []giode.Element{}
+	now := time.Now()
+	for i, a := range list {
+		if i == 30 {
+			break
+		}
+		rows = append(rows, alertRow(sh, a, now))
+	}
+	if len(rows) == 0 {
+		rows = append(rows, panels.EmptyState("shield-check", localize.T("All clear"), localize.T("No app has contacted an address on the threat lists."), nil))
+	}
+	return <panels.Card title={localize.T("Threat alerts")} action={nil}>
+		       <stack style={{Width: -1}}>{...panels.WithDividers(rows)}</stack>
+	       </panels.Card>
+}

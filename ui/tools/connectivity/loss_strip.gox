@@ -1,0 +1,26 @@
+package connectivity
+
+import (
+	"github.com/xmhrnx/giode/v2"
+)
+
+// lossStrip marks each check green or red, newest on the right.
+func (u *uptimeTool) lossStrip() giode.Element {
+	samples := u.samples
+	return <canvas style={{Width: -1, Height: 10}} draw={func(p *giode.Painter) {
+		       w := p.Width()
+		       n := len(samples)
+		       if n == 0 {
+			       return
+		       }
+		       bw := w / float32(max(n, 120))
+		       for i, s := range samples {
+			       c := giode.Color("theme.success")
+			       if !s.ok {
+				       c = "theme.danger"
+			       }
+			       x := w - float32(n-i)*bw
+			       p.Rect(x, 0, max(bw-1, 1), 10, 1, c)
+		       }
+	       }} />
+}

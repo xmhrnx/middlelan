@@ -1,0 +1,114 @@
+package connectivity
+
+import (
+	"context"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/input"
+	"github.com/xmhrnx/giode/v2/ui/components/segmented"
+	"github.com/xmhrnx/middlelan/internal/nettools"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/tools/toolkit"
+)
+
+// portsTool finds open TCP ports on a host.
+type portsTool struct {
+	shell        *session.State
+	host, custom *input.Input
+	preset       *segmented.Control
+	run          *giode.ButtonElement
+	runner       toolkit.ToolRunner
+	open         []nettools.PortResult
+	done, total  int
+	err          string
+}
+
+func NewPortsTool(sh *session.State) *portsTool {
+	p := &portsTool{shell: sh, runner: toolkit.ToolRunner{Shell: sh}}
+	p.host = controls.TextInput("Host or IP, e.g. 192.168.1.1", palette.StyleField).Keyboard(giode.KeyboardURL)
+	p.host.Submit(func(string) { p.start() })
+	p.custom = controls.TextInput("Ports, e.g. 22,80,8000-8100", palette.StyleField)
+	p.preset = controls.Segmented("Common", "1–1024", "Custom")
+	p.run = toolkit.RunButton("Scan", p.start, &p.runner)
+	return p
+}
+
+func (p *portsTool) SetTarget(host string) { p.host.SetText(host) }
+
+func (p *portsTool) start() {
+	host := strings.TrimSpace(p.host.Text())
+	if host == "" {
+		if ni := p.shell.NetInfo.Load(); ni != nil {
+			host = ni.Gateway
+			p.host.SetText(host)
+		}
+		if host == "" {
+			return
+		}
+	}
+	var ports []int
+	switch p.preset.Selected() {
+	case 0:
+		ports = nettools.CommonPorts
+	case 1:
+		ports, _ = nettools.ParsePortSpec("1-1024")
+	default:
+		var err error
+		if ports, err = nettools.ParsePortSpec(p.custom.Text()); err != nil {
+			p.err = err.Error()
+			return
+		}
+	}
+	p.open, p.done, p.total, p.err = nil, 0, len(ports), ""
+	p.runner.Start(func(ctx context.Context) {
+		err := nettools.ScanPorts(ctx, host, ports, 48, 900*time.Millisecond, func(r nettools.PortResult) {
+			p.runner.Post(func() {
+				p.open = append(p.open, r)
+				sort.Slice(p.open, func(i, j int) bool { return p.open[i].Port < p.open[j].Port })
+			})
+		}, func(done, total int) {
+			if done%8 == 0 || done == total {
+				p.runner.Post(func() { p.done, p.total = done, total })
+			}
+		})
+		if err != nil && ctx.Err() == nil {
+			p.runner.Post(func() { p.err = err.Error() })
+		}
+	})
+}
+
+func (p *portsTool) View(t *toolkit.ToolPage, info toolkit.ToolInfo) giode.Element {
+	formKids := []giode.Element{<toolkit.FormRow>
+		                            {p.host}
+		                            {toolkit.SyncRunLabel(p.run, "Scan", &p.runner)}
+	                            </toolkit.FormRow>, p.preset}
+	if p.preset.Selected() == 2 {
+		formKids = append(formKids, p.custom)
+	}
+	formKids = append(formKids, <text props={localize.T("Only scan devices you own or are allowed to test.")} style={palette.StyleMuted} />)
+	results := []giode.Element{}
+	if p.err != "" {
+		results = append(results, panels.NoticeBanner("shield-alert", p.err, "theme.danger", nil))
+	}
+	if p.total > 0 && (p.runner.Running || p.done > 0) {
+		prog := float32(p.done) / float32(max(p.total, 1))
+		rows := []giode.Element{
+			<text props={localize.T("{done} of {total} ports checked", "done", p.done, "total", p.total) + " · " + localize.Plural(len(p.open), "open port", "open ports")} style={palette.StyleMuted} />,
+			<progress value={prog} style={{Color: "theme.danger", Background: palette.ColGrid, Height: 6}} />,
+		}
+		for _, r := range p.open {
+			rows = append(rows, portRow(r))
+		}
+		results = append(results, <panels.Card title={localize.T("Open ports")} action={nil}>
+			                          <stack style={{Gap: 8, Width: -1}}>{...rows}</stack>
+		                          </panels.Card>)
+	}
+	return t.ToolFrame(info, <stack style={{Gap: 12, Width: -1}}>{...formKids}</stack>, results...)
+}

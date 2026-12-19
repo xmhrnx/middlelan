@@ -1,0 +1,56 @@
+package protection
+
+import (
+	"strings"
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/alerts"
+	"github.com/xmhrnx/middlelan/internal/firewall"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+// alertRow is one alert with its actions, kept by key so its buttons
+// keep their state.
+func alertRow(sh *session.State, a alerts.Alert, now time.Time) giode.Element {
+	type rowState struct{ dismiss, block *giode.ButtonElement }
+	key := a.Key()
+	small := palette.StyleOutline.With(giode.Styles{Padding: giode.SymmetricInset(10, 5), FontSize: palette.SizeTiny})
+	st := giode.Keyed("alert-row", key, func() *rowState {
+		return &rowState{
+			dismiss: <button props={localize.T("Dismiss")} style={small} variant={giode.VariantOutlined} onClick={func() { sh.Services.Alerts.Dismiss(key) }} />,
+			block:   <button props={localize.T("Block address")} style={small.With(giode.Styles{Color: "theme.danger", BorderColor: palette.ColDangerSoft})} variant={giode.VariantOutlined} onClick={func() {
+				         sh.BlockRule(firewall.Rule{Dest: a.IP, Note: localize.T("Threat list: {list}", "list", a.List)})
+			         }} />,
+		}
+	})
+	st.dismiss.Label(localize.T("Dismiss"))
+	st.block.Label(localize.T("Block address"))
+	target := a.IP
+	if a.Domain != "" {
+		target = a.Domain + " (" + a.IP + ")"
+	}
+	tone := giode.Color("theme.danger")
+	if a.Dismissed {
+		tone = "theme.muted"
+	}
+	actions := []giode.Element{}
+	if !a.Dismissed {
+		actions = append(actions, st.dismiss)
+	}
+	if sh.Services.Firewall != nil && sh.Services.Firewall.Capabilities().PerDestination {
+		actions = append(actions, st.block)
+	}
+	return <row style={{Gap: 12, Align: giode.AlignCenter, Padding: giode.SymmetricInset(2, 8), Width: -1, Wrap: giode.WrapNoWrap}}>
+		       <visual.IconBadge icon="triangle-alert" c={tone} size={34} />
+		       <stack style={{Gap: 3, FlexGrow: 1, Width: -1}}>
+			       <text props={a.App + localize.ArrowForward() + target} style={{Color: "theme.text", FontSize: palette.SizeBody, FontWeight: giode.FontWeightMedium, TextOverflow: giode.TextOverflowEllipsis}} />
+			       <text props={strings.Trim(a.Category+" · "+a.List+" · "+a.Detail, " ·")} style={{Color: "theme.muted", FontSize: palette.SizeTiny, TextOverflow: giode.TextOverflowEllipsis}} />
+			       <text props={localize.T("First {first} · last {last}", "first", localize.FormatAgo(a.FirstSeen, now), "last", localize.FormatAgo(a.LastSeen, now)) + " · " + localize.Plural(a.Count, "time", "times")} style={palette.StyleMuted} />
+		       </stack>
+		       <row style={{Gap: 6, Wrap: giode.WrapNoWrap}}>{...actions}</row>
+	       </row>
+}

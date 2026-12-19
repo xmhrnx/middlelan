@@ -1,0 +1,21 @@
+package wireless
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+// signalBars draws four bars filled by quality (0..100).
+func signalBars(quality int) giode.Element {
+	return <canvas style={{Width: 22, Height: 18}} draw={func(p *giode.Painter) {
+		       lit := (quality + 24) / 25
+		       for i := 0; i < 4; i++ {
+			       h := float32(5 + i*4)
+			       c := palette.ColGrid
+			       if i < lit {
+				       c = "theme.primary"
+			       }
+			       p.Rect(float32(i*6), 18-h, 4, h, 1.5, c)
+		       }
+	       }} />
+}

@@ -1,0 +1,65 @@
+package devices
+
+import (
+	"strings"
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	props "github.com/xmhrnx/giode/v2/ui/styles/properties"
+	"github.com/xmhrnx/middlelan/internal/inventory"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+// deviceRow is one device on the network.
+func deviceRow(d inventory.Device, s giode.PressState, now time.Time) giode.Element {
+	bg := giode.Color("transparent")
+	if s.Hovered || s.Pressed {
+		bg = palette.ColHover
+	}
+	accent := giode.Color("theme.primary")
+	switch {
+	case d.IsGateway:
+		accent = "theme.warning"
+	case d.IsSelf:
+		accent = "theme.success"
+	case !d.Online:
+		accent = "theme.muted"
+	}
+	sub := []string{d.IP}
+	if d.Vendor != "" {
+		sub = append(sub, d.Vendor)
+	}
+	if d.MAC != "" {
+		sub = append(sub, strings.ToUpper(d.MAC))
+	}
+	tags := []giode.Element{}
+	switch {
+	case d.IsSelf:
+		tags = append(tags, <visual.Pill text={localize.T("This device")} fg="theme.success" />)
+	case d.IsGateway:
+		tags = append(tags, <visual.Pill text={localize.T("Router")} fg="theme.warning" />)
+	}
+	if !d.Trusted && !d.IsSelf && now.Sub(d.FirstSeen) < 24*time.Hour && !d.FirstSeen.IsZero() {
+		tags = append(tags, <visual.Pill text={localize.T("New")} fg="theme.info" />)
+	}
+	if !d.Online {
+		tags = append(tags, <text props={localize.T("Seen {ago}", "ago", localize.FormatAgo(d.LastSeen, now))} style={palette.StyleMuted} />)
+	} else if d.LatencyMs > 0 {
+		tags = append(tags, <text props={localize.TrimRate(d.LatencyMs) + " ms"} style={palette.StyleMuted} />)
+	}
+	opacity := float32(1)
+	if !d.Online {
+		opacity = 0.6
+	}
+	return <row style={{Align: giode.AlignCenter, Gap: 12, Padding: giode.SymmetricInset(10, 9), BorderRadius: 12, Background: bg, Width: -1, Wrap: giode.WrapNoWrap, Opacity: props.Opacity(opacity)}}>
+		       <visual.IconBadge icon={DeviceIcon(d.Kind)} c={accent} size={38} />
+		       <stack style={{Gap: 3, FlexGrow: 1, Width: -1}}>
+			       <text props={d.Name()} style={{Color: "theme.text", FontSize: palette.SizeBody, FontWeight: giode.FontWeightSemiBold, TextOverflow: giode.TextOverflowEllipsis}} />
+			       <text props={strings.Join(sub, " · ")} style={{Color: "theme.muted", FontSize: palette.SizeTiny, TextOverflow: giode.TextOverflowEllipsis}} />
+		       </stack>
+		       <row style={{Gap: 8, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap}}>{...tags}</row>
+		       <icon props={localize.ChevronForward()} style={{Width: 16, Color: "theme.muted"}} />
+	       </row>
+}

@@ -1,0 +1,38 @@
+package overview
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/monitor"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/traffic"
+)
+
+func (d *DashboardScreen) topApps(s *monitor.Snapshot) giode.Element {
+	var total float64
+	var totalToday uint64
+	for _, a := range s.Apps {
+		total += a.RateRx + a.RateTx
+		totalToday += a.TodayRx + a.TodayTx
+	}
+	rows := []giode.Element{}
+	for i, a := range s.Apps {
+		if i == 6 {
+			break
+		}
+		share := 0.0
+		switch {
+		case total > 0:
+			share = (a.RateRx + a.RateTx) / total
+		case totalToday > 0:
+			share = float64(a.TodayRx+a.TodayTx) / float64(totalToday)
+		}
+		rows = append(rows, traffic.AppPressable(d.shell, "dash", a.Name, share))
+	}
+	if len(rows) == 0 {
+		rows = append(rows, panels.EmptyState("app-window", localize.T("Waiting for traffic"), localize.T("Apps appear here as soon as they use the network."), nil))
+	}
+	return <panels.Card title={localize.T("Top apps")} action={d.allApps}>
+		       <stack style={{Gap: 2, Width: -1}}>{...rows}</stack>
+	       </panels.Card>
+}

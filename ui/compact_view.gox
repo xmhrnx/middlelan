@@ -1,0 +1,13 @@
+package ui
+
+import (
+	"github.com/xmhrnx/giode/v2"
+)
+
+func (sh *Shell) compactView() giode.Element {
+	return <appShell>
+		       <header height={56}>{sh.topBar.View()}</header>
+		       <main>{sh.page()}</main>
+		       <footer height={68}>{sh.bottomNav.View()}</footer>
+	       </appShell>
+}

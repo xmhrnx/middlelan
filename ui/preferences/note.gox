@@ -1,0 +1,10 @@
+package preferences
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+func note(text string) giode.Element {
+	return <text props={text} style={palette.StyleMuted} />
+}

@@ -1,0 +1,13 @@
+package controls
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+)
+
+// Button is a button whose label follows the language.
+func Button(label string, st giode.Styles) *giode.ButtonElement {
+	b := <giode.Button props={label} style={st} />
+	localize.Localized(func() { b.Label(localize.T(label)) })
+	return b
+}

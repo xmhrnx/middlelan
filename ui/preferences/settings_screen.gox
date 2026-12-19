@@ -1,0 +1,145 @@
+package preferences
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/dropdown"
+	"github.com/xmhrnx/giode/v2/ui/components/scroll"
+	"github.com/xmhrnx/giode/v2/ui/components/segmented"
+	"github.com/xmhrnx/giode/v2/ui/components/toggle"
+	"github.com/xmhrnx/middlelan/internal/export"
+	"github.com/xmhrnx/middlelan/internal/settings"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+)
+
+// SettingsScreen holds the preferences and the about box.
+type SettingsScreen struct {
+	shell      *session.State
+	scroll     *scroll.Scroll
+	theme      *segmented.Control
+	online     *toggle.Switch
+	newApps    *toggle.Switch
+	newDevs    *toggle.Switch
+	bgScan     *toggle.Switch
+	scanEvery  *dropdown.Select
+	fast       *toggle.Switch
+	login      *toggle.Switch
+	tray       *toggle.Switch
+	keepAlive  *toggle.Switch
+	reset      *giode.ButtonElement
+	confirm    bool
+	exports    []*giode.ButtonElement
+	update     updateState
+	installBtn *giode.ButtonElement
+	checkNow   *giode.ButtonElement
+	updates    *toggle.Switch
+	language   *dropdown.Select
+}
+
+var scanIntervals = []int{5, 15, 30, 60}
+
+func NewSettingsScreen(sh *session.State) *SettingsScreen {
+	s := &SettingsScreen{shell: sh}
+	cur := sh.Services.Settings.Get()
+	update := sh.UpdateSettings
+	s.theme = controls.Segmented("Dark", "Light").OnChange(func(i int) {
+		update(func(st *settings.Settings) { st.Theme = map[int]string{0: "dark", 1: "light"}[i] })
+	})
+	if cur.Theme == "light" {
+		s.theme.SetSelected(1)
+	}
+	s.language = controls.LanguagePicker(cur.Language, func(code string) {
+		update(func(st *settings.Settings) { st.Language = code })
+		localize.ApplyLanguage(code)
+	})
+
+	s.online = settingSwitch(sh, localize.Msg("Look up where remote servers are"), cur.OnlineLookups, func(st *settings.Settings, v bool) { st.OnlineLookups = v })
+	s.newApps = settingSwitch(sh, localize.Msg("Notify when an app connects for the first time"), cur.NotifyNewApps, func(st *settings.Settings, v bool) { st.NotifyNewApps = v })
+	s.newDevs = settingSwitch(sh, localize.Msg("Notify when a new device joins the network"), cur.NotifyNewDevices, func(st *settings.Settings, v bool) { st.NotifyNewDevices = v })
+	s.bgScan = settingSwitch(sh, localize.Msg("Scan the network in the background"), cur.BackgroundScan, func(st *settings.Settings, v bool) { st.BackgroundScan = v })
+	s.fast = settingSwitch(sh, localize.Msg("Faster live updates (every second)"), cur.FastSampling, func(st *settings.Settings, v bool) { st.FastSampling = v })
+	// The system holds the login registration (the user can change it
+	// there too), so the switch reads it rather than a saved setting.
+	s.login = controls.Switch("Start in the tray when I log in", giode.Styles{Color: "theme.text", FontSize: palette.SizeBody, Width: -1}, func(on bool) {
+		if err := sh.Services.App.SetLaunchAtLogin(on); err != nil {
+			sh.Toast(giode.ToastWarning, localize.T("Couldn't change the login item: {error}", "error", err.Error()))
+			s.login.SetChecked(sh.Services.App.LaunchAtLogin())
+		}
+	})
+	s.login.SetChecked(!session.IsMobile && sh.Services.App.LaunchAtLogin())
+	s.tray = settingSwitch(sh, localize.Msg("Keep monitoring when the window is closed"), cur.CloseToTray, func(st *settings.Settings, v bool) { st.CloseToTray = v })
+	s.keepAlive = settingSwitch(sh, localize.Msg("Keep monitoring in the background"), cur.KeepAliveAndroid, func(st *settings.Settings, v bool) { st.KeepAliveAndroid = v })
+	s.scanEvery = controls.Select(palette.StyleField.With(giode.Styles{Width: 160}), "Every 5 minutes", "Every 15 minutes", "Every 30 minutes", "Every hour").OnChange(func(i int) {
+		update(func(st *settings.Settings) { st.ScanEveryMinutes = scanIntervals[i] })
+	})
+	for i, m := range scanIntervals {
+		if m == cur.ScanEveryMinutes {
+			s.scanEvery.SetSelected(i)
+		}
+	}
+	s.reset = controls.Button("Clear usage history", palette.StyleOutline.With(giode.Styles{Color: "theme.danger", BorderColor: palette.ColDangerSoft})).Variant(giode.VariantOutlined).OnClick(func() {
+		if !s.confirm {
+			s.confirm = true
+			s.reset.Label(localize.T("Click again to clear"))
+			return
+		}
+		sh.Services.Collector.Store().Reset()
+		s.confirm = false
+		s.reset.Label(localize.T("Clear usage history"))
+		sh.Toast(giode.ToastSuccess, localize.T("Usage history cleared"))
+	})
+	small := palette.StyleOutline.With(giode.Styles{Padding: giode.SymmetricInset(12, 7), FontSize: palette.SizeSmall})
+
+	s.exports = []*giode.ButtonElement{
+		exportButton(sh, small, localize.Msg("Usage (CSV)"), "usage", "csv", export.Data.UsageCSV),
+		exportButton(sh, small, localize.Msg("Destinations (CSV)"), "destinations", "csv", export.Data.DestinationsCSV),
+		exportButton(sh, small, localize.Msg("Everything (JSON)"), "all", "json", export.Data.JSON),
+	}
+	s.updates = settingSwitch(sh, localize.Msg("Check for and download updates daily"), cur.CheckUpdates, func(st *settings.Settings, v bool) { st.CheckUpdates = v })
+	s.installBtn = controls.Button("Install", palette.StylePrimary.With(small)).OnClick(s.installUpdate)
+	s.checkNow = controls.Button("Check now", small).Variant(giode.VariantOutlined).OnClick(func() { s.checkUpdates(true) })
+	s.scroll = <scroll props={s.content} style={{Width: -1, Height: -1, ScrollBar: giode.ScrollBar{AutoHide: true, Width: 6}}} />
+	return s
+}
+
+func (s *SettingsScreen) View() giode.Element { return s.scroll }
+
+func (s *SettingsScreen) content() giode.Element {
+
+	monitoring := []giode.Element{s.fast, note(localize.T("Sampling slows to every 6 seconds while the window is hidden, to save battery."))}
+	if session.IsMobile {
+		monitoring = append(monitoring, s.keepAlive, note(localize.T("Shows an ongoing notification while monitoring in the background.")))
+	} else {
+		monitoring = append(monitoring, s.tray, s.login)
+	}
+	return <panels.PageBody>
+		       <panels.PageHeader title={localize.T("Settings")} subtitle={localize.T("Make MiddleMan yours")} />
+		       {section(localize.T("Appearance"), <row style={{Gap: 12, Align: giode.AlignCenter, Width: -1, Wrap: giode.WrapNoWrap}}>
+			                                          <text props={localize.T("Theme")} style={{Color: "theme.text", FontSize: palette.SizeBody, FlexGrow: 1}} />
+			                                          {s.theme}
+		                                          </row>,
+			       <row style={{Gap: 12, Align: giode.AlignCenter, Width: -1, Wrap: giode.WrapNoWrap}}>
+				       <text props={localize.T("Language")} style={{Color: "theme.text", FontSize: palette.SizeBody, FlexGrow: 1}} />
+				       {s.language}
+			       </row>)}
+		       {section(localize.T("Monitoring"), monitoring...)}
+		       {section(localize.T("Privacy"), s.online,
+			       note(localize.T("Sends remote IP addresses to geojs.io to find their country, city and owner. Turn off to keep everything on this device; host names still resolve through your DNS.")))}
+		       {section(localize.T("Alerts"), s.newApps, s.newDevs, s.bgScan,
+			       <row style={{Gap: 12, Align: giode.AlignCenter, Width: -1, Wrap: giode.WrapNoWrap}}>
+				       <text props={localize.T("Background scan")} style={{Color: "theme.text", FontSize: palette.SizeBody, FlexGrow: 1}} />
+				       {s.scanEvery}
+			       </row>)}
+		       {section(localize.T("Data"), note(localize.T("Usage is kept for 90 days on this device only. Nothing is uploaded.")),
+			       <row style={{Gap: 8}}>
+				       {s.exports[0]}
+				       {s.exports[1]}
+				       {s.exports[2]}
+			       </row>,
+			       <row>{s.reset}</row>)}
+		       {s.about()}
+	       </panels.PageBody>
+}

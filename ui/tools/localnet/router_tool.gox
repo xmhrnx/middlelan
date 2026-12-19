@@ -1,0 +1,114 @@
+package localnet
+
+import (
+	"context"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/input"
+	"github.com/xmhrnx/middlelan/internal/nettools"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/tools/toolkit"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+// routerTool audits the router's configuration.
+type routerTool struct {
+	shell    *session.State
+	gateway  *input.Input
+	run      *giode.ButtonElement
+	runner   toolkit.ToolRunner
+	findings []nettools.Finding
+	err      string
+	checked  time.Time
+}
+
+func NewRouterTool(sh *session.State) *routerTool {
+	r := &routerTool{shell: sh, runner: toolkit.ToolRunner{Shell: sh}}
+	r.gateway = controls.TextInput("Router address (found automatically)", palette.StyleField)
+	r.run = toolkit.RunButton("Check router", r.start, &r.runner)
+	return r
+}
+
+func (r *routerTool) SetTarget(host string) { r.gateway.SetText(host) }
+
+func (r *routerTool) start() {
+	gw := strings.TrimSpace(r.gateway.Text())
+	if gw == "" {
+		if ni := r.shell.NetInfo.Load(); ni != nil {
+			gw = ni.Gateway
+			r.gateway.SetText(gw)
+		}
+	}
+	if gw == "" {
+		r.err = localize.T("The router's address isn't known yet. Type it in, e.g. 192.168.1.1.")
+		return
+	}
+	r.findings, r.err = nil, ""
+	r.runner.Start(func(ctx context.Context) {
+		ctx, cancel := context.WithTimeout(ctx, time.Minute)
+		defer cancel()
+		f, err := nettools.CheckRouter(ctx, gw)
+		r.runner.Post(func() {
+			sort.SliceStable(f, func(i, j int) bool { return f[i].Severity > f[j].Severity })
+			r.findings, r.checked = f, time.Now()
+			if err != nil && ctx.Err() == nil {
+				r.err = err.Error()
+			}
+		})
+	})
+}
+
+func (r *routerTool) View(t *toolkit.ToolPage, info toolkit.ToolInfo) giode.Element {
+	results := []giode.Element{}
+	if r.err != "" {
+		results = append(results, panels.NoticeBanner("shield-alert", r.err, "theme.warning", nil))
+	}
+	if r.runner.Running {
+		results = append(results, <row style={{Gap: 10, Align: giode.AlignCenter}}>
+			                          <spinner style={{Width: 16, Color: "theme.primary"}} />
+			                          <text props={localize.T("Checking services and DNS…")} style={palette.StyleMuted} />
+		                          </row>)
+	}
+	if len(r.findings) > 0 {
+		worst := nettools.SevInfo
+		for _, f := range r.findings {
+			worst = max(worst, f.Severity)
+		}
+		score := localize.T(map[nettools.Severity]string{nettools.SevInfo: localize.Msg("Looks good"), nettools.SevLow: localize.Msg("Minor issues"), nettools.SevMedium: localize.Msg("Needs attention"), nettools.SevHigh: localize.Msg("At risk")}[worst])
+		results = append(results, <panels.CardStyled st={giode.Styles{}}>
+			                          <row style={{Gap: 14, Align: giode.AlignCenter}}>
+				                          <visual.IconBadge icon={map[bool]string{true: "shield-check", false: "shield-alert"}[worst <= nettools.SevLow]} c={severityColor(worst)} size={48} />
+				                          <stack style={{Gap: 3}}>
+					                          <text props={score} style={palette.StyleHeading} />
+					                          <text props={localize.PluralText("{count} findings · checked {ago}", len(r.findings), "ago", localize.FormatAgo(r.checked, time.Now()))} style={palette.StyleMuted} />
+				                          </stack>
+			                          </row>
+		                          </panels.CardStyled>)
+		for _, f := range r.findings {
+			results = append(results, findingCard(f))
+		}
+	}
+	return t.ToolFrame(info, <toolkit.FormRow>
+		                         {r.gateway}
+		                         {toolkit.SyncRunLabel(r.run, "Check router", &r.runner)}
+	                         </toolkit.FormRow>, results...)
+}
+
+func severityColor(s nettools.Severity) giode.Color {
+	switch s {
+	case nettools.SevHigh:
+		return "theme.danger"
+	case nettools.SevMedium:
+		return "theme.warning"
+	case nettools.SevLow:
+		return "theme.info"
+	}
+	return "theme.success"
+}

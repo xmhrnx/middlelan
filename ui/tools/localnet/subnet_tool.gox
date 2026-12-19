@@ -1,0 +1,61 @@
+package localnet
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/input"
+	"github.com/xmhrnx/middlelan/internal/nettools"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/tools/toolkit"
+	"strconv"
+	"strings"
+)
+
+// subnetTool calculates subnet details as the user types.
+type subnetTool struct {
+	shell *session.State
+	cidr  *input.Input
+}
+
+func NewSubnetTool(sh *session.State) *subnetTool {
+	s := &subnetTool{shell: sh}
+	s.cidr = controls.TextInput("CIDR, e.g. 192.168.1.0/24 or 10.0.0.1 255.255.0.0", palette.StyleField)
+	s.cidr.SetText("192.168.1.0/24")
+	return s
+}
+
+func (s *subnetTool) SetTarget(v string) { s.cidr.SetText(v) }
+
+func (s *subnetTool) View(t *toolkit.ToolPage, info toolkit.ToolInfo) giode.Element {
+	in := strings.TrimSpace(s.cidr.Text())
+	results := []giode.Element{}
+	if in != "" {
+		sn, err := nettools.CalcSubnet(in)
+		if err != nil {
+			results = append(results, panels.NoticeBanner("info", err.Error(), "theme.warning", nil))
+		} else {
+
+			scope := localize.T("Public")
+			if sn.Private {
+				scope = localize.T("Private")
+			}
+			results = append(results, <panels.CardStyled st={giode.Styles{}}>
+				                          <panels.ResponsiveGrid minCell={180} maxCols={3} gap={18}>
+					                          {subnetFact(localize.T("Network"), sn.Network+"/"+strconv.Itoa(sn.Prefix))}
+					                          {subnetFact(localize.T("Netmask"), sn.Netmask)}
+					                          {subnetFact(localize.T("Wildcard"), sn.Wildcard)}
+					                          {subnetFact(localize.T("First host"), sn.FirstHost)}
+					                          {subnetFact(localize.T("Last host"), sn.LastHost)}
+					                          {subnetFact(localize.T("Broadcast"), sn.Broadcast)}
+					                          {subnetFact(localize.T("Usable hosts"), strconv.FormatUint(sn.Hosts, 10))}
+					                          {subnetFact(localize.T("Class"), sn.Class)}
+					                          {subnetFact(localize.T("Scope"), scope)}
+				                          </panels.ResponsiveGrid>
+			                          </panels.CardStyled>)
+		}
+	}
+	return t.ToolFrame(info, s.cidr, results...)
+}

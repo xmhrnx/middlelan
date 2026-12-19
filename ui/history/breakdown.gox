@@ -1,0 +1,86 @@
+package history
+
+import (
+	"fmt"
+	"sort"
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/monitor"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/traffic"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+// breakdown lists the apps in the selected period, or in the whole span.
+func (h *HistoryScreen) breakdown(hourly bool) giode.Element {
+	store := h.shell.Services.Collector.Store()
+	title := localize.T("Apps in this period")
+	apps := map[string]monitor.ByteCount{}
+	if h.selected >= 0 {
+		t := h.periods[h.selected]
+		if hourly {
+			apps = store.HourApps(t)
+			title = localize.T("Apps from {start} to {end}", "start", localize.WeekdayShort(t)+" "+t.Format("15:00"), "end", t.Add(time.Hour).Format("15:00"))
+		} else {
+			apps = store.Day(t)
+			title = localize.T("Apps on {date}", "date", localize.WeekdayShort(t)+" "+t.Format("2006-01-02"))
+		}
+	} else {
+		for _, t := range h.periods {
+			var part map[string]monitor.ByteCount
+			if hourly {
+				part = store.HourApps(t)
+			} else {
+				part = store.Day(t)
+			}
+			for a, c := range part {
+				v := apps[a]
+				v.Rx, v.Tx = v.Rx+c.Rx, v.Tx+c.Tx
+				apps[a] = v
+			}
+		}
+	}
+	type row struct {
+		name string
+		c    monitor.ByteCount
+	}
+	rows := make([]row, 0, len(apps))
+	var total uint64
+	for a, c := range apps {
+		if c.Rx+c.Tx == 0 {
+			continue
+		}
+		rows = append(rows, row{a, c})
+		total += c.Rx + c.Tx
+	}
+	sort.Slice(rows, func(i, j int) bool { return rows[i].c.Rx+rows[i].c.Tx > rows[j].c.Rx+rows[j].c.Tx })
+	els := []giode.Element{}
+	for i, r := range rows {
+		if i == 15 {
+			break
+		}
+		share := float64(r.c.Rx+r.c.Tx) / float64(max(total, 1))
+		els = append(els, <row style={{Gap: 12, Align: giode.AlignCenter, Width: -1, Padding: giode.SymmetricInset(2, 6), Wrap: giode.WrapNoWrap}}>
+			                  <visual.AppAvatar name={r.name} size={30} />
+			                  <stack style={{Gap: 4, FlexGrow: 1, Width: -1}}>
+				                  <row style={{Width: -1, Wrap: giode.WrapNoWrap}}>
+					                  <text props={r.name} style={{Color: "theme.text", FontSize: palette.SizeBody, FontWeight: giode.FontWeightMedium, FlexGrow: 1}} />
+					                  <text props={fmt.Sprintf("%.0f%%", share*100)} style={palette.StyleMuted} />
+				                  </row>
+				                  {traffic.ShareBar(share)}
+			                  </stack>
+			                  <box style={{MinWidth: 150}}>
+				                  <visual.RatePair rx={localize.FormatBytes(r.c.Rx)} tx={localize.FormatBytes(r.c.Tx)} size={11} />
+			                  </box>
+		                  </row>)
+	}
+	if len(els) == 0 {
+		els = append(els, panels.EmptyState("clock-arrow-up", localize.T("Nothing used the network"), localize.T("No traffic was recorded in this period."), nil))
+	}
+	return <panels.Card title={title} action={nil}>
+		       <stack style={{Gap: 2, Width: -1}}>{...els}</stack>
+	       </panels.Card>
+}

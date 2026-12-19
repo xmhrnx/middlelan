@@ -1,0 +1,30 @@
+package protection
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/adblock"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"strconv"
+)
+
+// blockedDomainRow is one blocked domain with how often, and Allow.
+func blockedDomainRow(sh *session.State, d adblock.Count, allowed bool) giode.Element {
+	small := palette.StyleOutline.With(giode.Styles{Padding: giode.SymmetricInset(10, 5), FontSize: palette.SizeTiny})
+	allow := giode.Keyed("adblock-allow", d.Name, func() *giode.ButtonElement {
+		name := d.Name
+		return <button props={localize.T("Allow")} style={small} variant={giode.VariantOutlined} onClick={func() { sh.AllowDomain(name) }} />
+	})
+	allow.Label(localize.T("Allow"))
+	var action giode.Element = allow
+	if allowed {
+		action = <text props={localize.T("Allowed")} style={{Color: "theme.muted", FontSize: palette.SizeTiny}} />
+	}
+	row := <row style={{Align: giode.AlignCenter, Gap: 10, Padding: giode.SymmetricInset(2, 8), Width: -1, Wrap: giode.WrapNoWrap}}>
+		       <text props={d.Name} style={{Color: "theme.text", FontSize: palette.SizeSmall, FlexGrow: 1, Width: -1, TextOverflow: giode.TextOverflowEllipsis}} />
+		       <text props={strconv.Itoa(d.Count)} style={{Color: "theme.muted", FontSize: palette.SizeSmall}} />
+		       {action}
+	       </row>
+	return session.WithMenu(row, sh.BlockedDomainMenu(d.Name))
+}

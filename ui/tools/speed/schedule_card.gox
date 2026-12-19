@@ -1,0 +1,28 @@
+package speed
+
+import (
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+)
+
+func (s *speedTool) scheduleCard() giode.Element {
+	note := localize.T("Off. Each test transfers about 100 MB, so leave this off on metered connections.")
+	if s.shell.Services.Settings.Get().ScheduledSpeedTests {
+		note = localize.T("Runs in the background while MiddleMan is open.")
+		if last, ok := s.shell.Services.Speed.Last(); ok {
+			note += " " + localize.T("Last test {ago}.", "ago", localize.FormatAgo(last.When, time.Now()))
+		}
+	}
+	return <panels.Card title={localize.T("Scheduled tests")} action={nil}>
+		       {s.schedule}
+		       <row style={{Gap: 12, Align: giode.AlignCenter, Width: -1, Wrap: giode.WrapNoWrap}}>
+			       <text props={localize.T("How often")} style={{Color: "theme.text", FontSize: palette.SizeBody, FlexGrow: 1}} />
+			       {s.every}
+		       </row>
+		       <text props={note} style={palette.StyleMuted} />
+	       </panels.Card>
+}

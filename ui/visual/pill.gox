@@ -1,0 +1,11 @@
+package visual
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+// Pill is a small rounded label.
+func Pill(text string, fg giode.Color) giode.Element {
+	return <giode.Pill label={text} style={{Color: fg, FontSize: palette.SizeTiny, Padding: giode.SymmetricInset(8, 3), Background: giode.Mix(fg, "theme.surface", 0.14)}} />
+}

@@ -1,0 +1,14 @@
+package visual
+
+import "github.com/xmhrnx/giode/v2"
+
+// StatusDot stays static to avoid continuous redraws in the background.
+func StatusDot(c giode.Color, live bool) giode.Element {
+	halo := giode.Color("transparent")
+	if live {
+		halo = giode.Mix(c, "theme.surface", 0.3)
+	}
+	return <center style={{Width: 14, Height: 14, BorderRadius: 7, Background: halo}}>
+		       <box style={{Width: 8, Height: 8, BorderRadius: 4, Background: c}} />
+	       </center>
+}

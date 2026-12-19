@@ -1,0 +1,58 @@
+package connections
+
+import (
+	"strings"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/monitor"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+func (c *ConnectionsScreen) row(conn monitor.Conn) giode.Element {
+	var where giode.Element
+	if conn.Listening() {
+		where = <text props={localize.T("Listening on {address}", "address", localize.EndpointLabel(conn.LocalIP, conn.LocalPort))} style={{Color: "theme.text", FontSize: palette.SizeSmall, FontFamily: palette.FontMono}} />
+	} else {
+		info := c.shell.Services.Resolver.Get(conn.RemoteIP)
+		name := info.Domain
+		if name == "" {
+			name = localize.NonEmpty(info.Host, info.Owner())
+		}
+		place := localize.PlaceName(info.Place())
+		parts := []string{localize.EndpointLabel(conn.RemoteIP, conn.RemotePort)}
+		if name != "" {
+			parts = append(parts, name)
+		}
+		if place != "" {
+			parts = append(parts, place)
+		}
+		where = <text props={strings.Join(parts, " · ")} style={{Color: "theme.text", FontSize: palette.SizeSmall, TextOverflow: giode.TextOverflowEllipsis}} />
+	}
+	right := []giode.Element{<text props={strings.ToUpper(conn.Proto)} style={palette.StyleLabel} />}
+	if conn.HasBytes && conn.Sent+conn.Recv > 0 {
+		right = append(right, <text props={localize.FormatBytes(conn.Sent + conn.Recv)} style={{Color: "theme.text", FontSize: palette.SizeSmall}} />)
+	}
+	state := conn.State
+	if state == "" {
+		state = "—"
+	}
+	row := <row style={{Gap: 12, Align: giode.AlignCenter, Padding: giode.SymmetricInset(10, 8), Width: -1, Wrap: giode.WrapNoWrap}}>
+		       <visual.AppAvatar name={conn.Process} size={28} />
+		       <stack style={{Gap: 3, FlexGrow: 1, Width: -1}}>
+			       <row style={{Gap: 8, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap}}>
+				       <text props={conn.Process} style={{Color: "theme.text", FontSize: palette.SizeBody, FontWeight: giode.FontWeightSemiBold, TextOverflow: giode.TextOverflowEllipsis}} />
+				       <text props={state} style={{Color: "theme.muted", FontSize: palette.SizeTiny}} />
+			       </row>
+			       {where}
+		       </stack>
+		       <stack style={{Align: giode.AlignEnd, Gap: 3}}>{...right}</stack>
+	       </row>
+	if conn.Listening() || conn.RemoteIP == "" {
+		return session.WithMenu(row, c.shell.AppMenu(conn.Process))
+	}
+	info := c.shell.Services.Resolver.Get(conn.RemoteIP)
+	return session.WithMenu(row, c.shell.HostMenu(conn.RemoteIP, localize.NonEmpty(info.Domain, info.Host)))
+}

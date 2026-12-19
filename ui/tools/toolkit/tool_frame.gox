@@ -1,0 +1,29 @@
+package toolkit
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+type ToolPage struct{ Back *giode.ButtonElement }
+
+// ToolFrame is the common layout of a tool page: the title with a back
+// button, the form, then the results.
+func (t *ToolPage) ToolFrame(info ToolInfo, form giode.Element, results ...giode.Element) giode.Element {
+	head := <row style={{Gap: 14, Align: giode.AlignCenter, Width: -1, Wrap: giode.WrapNoWrap}}>
+		        <visual.IconBadge icon={info.Icon} c={info.Color} size={46} />
+		        <stack style={{Gap: 3, FlexGrow: 1, Width: -1}}>
+			        <text props={localize.T(info.Name)} style={palette.StyleTitle} />
+			        <text props={localize.T(info.Desc)} style={{Color: "theme.muted", FontSize: palette.SizeSmall}} />
+		        </stack>
+	        </row>
+	kids := []giode.Element{<row>{t.Back}</row>, head}
+	if form != nil {
+		kids = append(kids, <panels.CardStyled st={giode.Styles{}}>{form}</panels.CardStyled>)
+	}
+	kids = append(kids, results...)
+	return <panels.PageBody>{...kids}</panels.PageBody>
+}

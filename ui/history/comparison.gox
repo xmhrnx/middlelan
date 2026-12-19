@@ -1,0 +1,40 @@
+package history
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+// comparison puts this week next to last week.
+func (h *HistoryScreen) comparison(now time.Time) giode.Element {
+	days := h.shell.Services.Collector.Store().Daily("", 14, now)
+	var last, this uint64
+	for i, d := range days {
+		if i < 7 {
+			last += d.Rx + d.Tx
+		} else {
+			this += d.Rx + d.Tx
+		}
+	}
+	change := localize.T("No data from last week yet")
+	tone := giode.Color("theme.muted")
+	if last > 0 {
+		pct := (float64(this) - float64(last)) / float64(last) * 100
+		change = localize.T("{percent} vs the 7 days before", "percent", fmt.Sprintf("%+.0f%%", pct))
+		tone = "theme.success"
+		if pct > 0 {
+			tone = "theme.warning"
+		}
+	}
+	return <panels.ResponsiveGrid minCell={220} maxCols={3} gap={14}>
+		       <visual.StatTile icon="activity" label={localize.T("Last 7 days")} value={localize.FormatBytes(this)} note={change} accent={tone} />
+		       <visual.StatTile icon="clock" label={localize.T("The 7 days before")} value={localize.FormatBytes(last)} note="" accent="theme.info" />
+		       <visual.StatTile icon="gauge" label={localize.T("Daily average")} value={localize.FormatBytes(this / 7)} note={localize.T("This week")} accent={palette.ColDown} />
+	       </panels.ResponsiveGrid>
+}

@@ -51,7 +51,7 @@ type Settings struct {
 	// FirewallAsk asks what to do when a program connects for the first
 	// time (only while the firewall is on).
 	FirewallAsk bool `json:"firewallAsk"`
-	// CheckUpdates looks for a newer MiddleMan once a day.
+	// CheckUpdates enables daily checks and automatic package downloads.
 	CheckUpdates bool `json:"checkUpdates"`
 	// OnboardingDone hides the welcome card.
 	OnboardingDone bool `json:"onboardingDone"`

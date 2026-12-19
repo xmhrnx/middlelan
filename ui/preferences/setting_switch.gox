@@ -1,0 +1,17 @@
+package preferences
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/toggle"
+	"github.com/xmhrnx/middlelan/internal/settings"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/session"
+)
+
+func settingSwitch(sh *session.State, label string, on bool, set func(*settings.Settings, bool)) *toggle.Switch {
+	t := controls.Switch(label, giode.Styles{Color: "theme.text", FontSize: palette.SizeBody, Width: -1},
+		func(v bool) { sh.UpdateSettings(func(st *settings.Settings) { set(st, v) }) })
+	t.SetChecked(on)
+	return t
+}

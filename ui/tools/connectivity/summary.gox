@@ -1,0 +1,46 @@
+package connectivity
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+func (p *pingTool) summary() giode.Element {
+	var sent, recv int
+	var minRTT, maxRTT, sum time.Duration
+	for _, r := range p.replies {
+		sent++
+		if !r.OK {
+			continue
+		}
+		recv++
+		sum += r.RTT
+		if minRTT == 0 || r.RTT < minRTT {
+			minRTT = r.RTT
+		}
+		maxRTT = max(maxRTT, r.RTT)
+	}
+	avg := time.Duration(0)
+	if recv > 0 {
+		avg = sum / time.Duration(recv)
+	}
+	loss := 0.0
+	if sent > 0 {
+		loss = float64(sent-recv) / float64(sent) * 100
+	}
+	method := ""
+	if p.stats != nil {
+		method = localize.T("via {method}", "method", p.stats.Method)
+	}
+	return <panels.ResponsiveGrid minCell={150} maxCols={4} gap={12}>
+		       <visual.StatTile icon="activity" label={localize.T("Average")} value={localize.FormatMs(avg)} note={method} accent="theme.primary" />
+		       <visual.StatTile icon="arrow-down" label={localize.T("Fastest")} value={localize.FormatMs(minRTT)} note="" accent="theme.success" />
+		       <visual.StatTile icon="arrow-up" label={localize.T("Slowest")} value={localize.FormatMs(maxRTT)} note="" accent="theme.warning" />
+		       <visual.StatTile icon="signal" label={localize.T("Packet loss")} value={fmt.Sprintf("%.0f%%", loss)} note={localize.T("{received} of {sent} replied", "received", recv, "sent", sent)} accent="theme.danger" />
+	       </panels.ResponsiveGrid>
+}

@@ -1,0 +1,57 @@
+package protection
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/toggle"
+	"github.com/xmhrnx/middlelan/internal/firewall"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+// ruleRow shows a block rule with a pause switch and a remove button.
+func ruleRow(sh *session.State, r firewall.Rule) giode.Element {
+	type rowState struct {
+		on     *toggle.Switch
+		remove *giode.ButtonElement
+	}
+	id := r.ID
+	st := giode.Keyed("fw-rule", id, func() *rowState {
+		rs := &rowState{
+			on:     giode.Input.Switch(""),
+			remove: <button props={localize.T("Remove")} style={palette.StyleGhost.With(giode.Styles{Padding: giode.SymmetricInset(10, 5), FontSize: palette.SizeTiny, Color: "theme.danger"})} variant={giode.VariantGhost} onClick={func() { sh.FirewallChange(func(fw *firewall.Firewall) error { return fw.Remove(id) }) }} />,
+		}
+		rs.on.OnChange(func(on bool) {
+			sh.FirewallChange(func(fw *firewall.Firewall) error {
+				for _, cur := range fw.Rules() {
+					if cur.ID == id {
+						cur.Enabled = on
+						return fw.Update(cur)
+					}
+				}
+				return nil
+			})
+		})
+		return rs
+	})
+	st.on.SetChecked(r.Enabled)
+	st.remove.Label(localize.T("Remove"))
+	what := localize.T("Every program")
+	if !r.AnyApp() {
+		what = localize.NonEmpty(r.App, r.Exe)
+	}
+	where := localize.T("all destinations")
+	if r.Dest != "" {
+		where = r.Dest
+	}
+	return <row style={{Gap: 12, Align: giode.AlignCenter, Width: -1, Padding: giode.SymmetricInset(2, 6), Wrap: giode.WrapNoWrap}}>
+		       <visual.IconBadge icon="ban" c="theme.danger" size={30} />
+		       <stack style={{Gap: 2, FlexGrow: 1, Width: -1}}>
+			       <text props={what + localize.ArrowForward() + where} style={{Color: "theme.text", FontSize: palette.SizeBody, TextOverflow: giode.TextOverflowEllipsis}} />
+			       <text props={localize.NonEmpty(r.Note, localize.T("Added {date}", "date", r.Created.Local().Format("2006-01-02")))} style={palette.StyleMuted} />
+		       </stack>
+		       {st.on}
+		       {st.remove}
+	       </row>
+}

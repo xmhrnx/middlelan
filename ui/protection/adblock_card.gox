@@ -1,0 +1,141 @@
+package protection
+
+import (
+	"context"
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/toggle"
+	"github.com/xmhrnx/middlelan/internal/settings"
+	"github.com/xmhrnx/middlelan/internal/vpn"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"slices"
+	"strconv"
+	"time"
+)
+
+// adBlockControl is the ad and tracker blocking section of the Security
+// page: the on-device VPN answers queries for listed domains itself.
+type adBlockControl struct {
+	shell    *session.State
+	vpn      *vpnControl
+	sw       *toggle.Switch
+	update   *giode.ButtonElement
+	updating bool
+}
+
+func newAdBlockControl(sh *session.State, v *vpnControl) *adBlockControl {
+	c := &adBlockControl{shell: sh, vpn: v}
+	c.sw = controls.Switch(localize.Msg("Block ads and trackers"), giode.Styles{Color: "theme.text", FontSize: palette.SizeBody, Width: -1}, func(on bool) {
+		sh.UpdateSettings(func(st *settings.Settings) { st.AdBlock = on })
+		if on {
+			if !vpn.Default.Running() {
+				v.start()
+			}
+			if sh.Services.AdBlock.Domains() == 0 {
+				c.refresh(false)
+			}
+		}
+	})
+	c.sw.SetChecked(sh.Services.Settings.Get().AdBlock)
+	small := palette.StyleOutline.With(giode.Styles{Padding: giode.SymmetricInset(12, 7), FontSize: palette.SizeSmall})
+	c.update = controls.Button("Update lists now", small).Variant(giode.VariantOutlined).OnClick(func() { c.refresh(true) })
+	return c
+}
+
+// refresh downloads the lists in the background.
+func (c *adBlockControl) refresh(say bool) {
+	if c.updating {
+		return
+	}
+	c.updating = true
+	sh := c.shell
+	go func() {
+		ctx, cancel := context.WithTimeout(sh.Context, 3*time.Minute)
+		defer cancel()
+		err := sh.Services.AdBlock.Update(ctx)
+		sh.Services.App.Post(func() { c.updating = false })
+		switch {
+		case err != nil:
+			sh.Toast(giode.ToastWarning, localize.T("Some lists couldn't be updated: {error}", "error", err.Error()))
+		case say:
+			sh.Toast(giode.ToastSuccess, localize.T("Ad blocking lists are up to date"))
+		}
+		sh.Redraw()
+	}()
+}
+
+// card is nil where there's no on-device VPN.
+func (c *adBlockControl) card() giode.Element {
+	if !vpn.Supported() || c.shell.Services.AdBlock == nil {
+		return nil
+	}
+	sh := c.shell
+	b := sh.Services.AdBlock
+	prefs := sh.Services.Settings.Get()
+	c.sw.SetChecked(prefs.AdBlock)
+	kids := []giode.Element{
+		c.sw,
+		<text props={localize.T("Answers requests for ad, tracking and analytics domains on the phone itself, so they never load, in every app and browser. Uses open source blocklists: the AdGuard DNS filter and StevenBlack's hosts list, updated daily.")} style={palette.StyleMuted} />,
+	}
+	if !prefs.AdBlock {
+		return <panels.Card title={localize.T("Ad and tracker blocking")} action={nil}>{...kids}</panels.Card>
+	}
+	if !vpn.Default.Running() && !c.vpn.starting {
+		kids = append(kids, panels.NoticeBanner("shield-alert", localize.T("Blocking works while the on-device VPN is on."), "theme.warning",
+			controls.Button("Turn on", palette.StylePrimary.With(giode.Styles{Padding: giode.SymmetricInset(12, 6), FontSize: palette.SizeSmall})).OnClick(c.vpn.start)))
+	}
+	st := b.Stats()
+	now := time.Now()
+	var updated time.Time
+	listErr := ""
+	for _, l := range b.Lists() {
+		if l.Updated.After(updated) {
+			updated = l.Updated
+		}
+		if l.Err != "" && listErr == "" {
+			listErr = l.Name + ": " + l.Err
+		}
+	}
+	lists := localize.T("Downloading the lists…")
+	if !c.updating {
+		lists = localize.T("Lists not downloaded yet")
+		if !updated.IsZero() {
+			lists = localize.T("{count} domains · updated {ago}", "count", localize.FormatCount(b.Domains()), "ago", localize.FormatAgo(updated, now))
+		}
+	}
+	kids = append(kids,
+		<panels.ResponsiveGrid minCell={140} maxCols={3} gap={12}>
+			{miniStat(localize.T("Blocked today"), localize.FormatCount(st.Today))}
+			{miniStat(localize.T("Since MiddleMan started"), localize.FormatCount(st.Total))}
+			{miniStat(localize.T("Apps affected today"), strconv.Itoa(len(st.TopApps)))}
+		</panels.ResponsiveGrid>,
+		<row style={{Align: giode.AlignCenter, Gap: 10, Width: -1}}>
+			<text props={lists} style={palette.StyleMuted.With(giode.Styles{FlexGrow: 1})} />
+			{c.update}
+		</row>,
+	)
+	if listErr != "" {
+		kids = append(kids, <text props={listErr} style={{Color: "theme.warning", FontSize: palette.SizeTiny}} />)
+	}
+	if len(st.TopDomains) > 0 {
+		rows := []giode.Element{}
+		for i, d := range st.TopDomains {
+			if i == 10 {
+				break
+			}
+			rows = append(rows, blockedDomainRow(sh, d, slices.Contains(prefs.AdBlockAllow, d.Name)))
+		}
+		kids = append(kids, <text props={localize.T("Most blocked today")} style={palette.StyleLabel} />, <stack style={{Width: -1}}>{...panels.WithDividers(rows)}</stack>)
+	}
+	if len(prefs.AdBlockAllow) > 0 {
+		rows := []giode.Element{}
+		for _, d := range prefs.AdBlockAllow {
+			rows = append(rows, allowedDomainRow(sh, d))
+		}
+		kids = append(kids, <text props={localize.T("Never blocked")} style={palette.StyleLabel} />, <stack style={{Width: -1}}>{...panels.WithDividers(rows)}</stack>)
+	}
+	return <panels.Card title={localize.T("Ad and tracker blocking")} action={nil}>{...kids}</panels.Card>
+}

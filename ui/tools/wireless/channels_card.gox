@@ -1,0 +1,45 @@
+package wireless
+
+import (
+	"fmt"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/wifi"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/traffic"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+func (w *wifiTool) channelsCard() giode.Element {
+	if len(w.nets) == 0 {
+		return nil
+	}
+	uses, best := wifi.Congestion(w.nets)
+	rows := []giode.Element{}
+	peak := 1
+	for _, u := range uses {
+		peak = max(peak, u.Networks)
+	}
+	for _, u := range uses {
+		rows = append(rows, <row style={{Gap: 10, Align: giode.AlignCenter, Width: -1, Wrap: giode.WrapNoWrap}}>
+			                    <box style={{Width: 90}}>
+				                    <text props={fmt.Sprintf("%s · %d", u.Band, u.Channel)} style={palette.StyleMuted} />
+			                    </box>
+			                    <box style={{FlexGrow: 1, Width: -1}}>{traffic.ShareBar(float64(u.Networks) / float64(peak))}</box>
+			                    <box style={{Width: 90}}>
+				                    <text props={localize.Plural(u.Networks, "network", "networks")} style={palette.StyleMuted} />
+			                    </box>
+		                    </row>)
+	}
+	tips := []giode.Element{}
+	for band, ch := range best {
+		tips = append(tips, <visual.Pill text={localize.T("Best {band} channel: {channel}", "band", band, "channel", ch)} fg="theme.success" />)
+	}
+	return <panels.Card title={localize.T("Channel congestion")} action={nil}>
+		       <row style={{Gap: 8}}>{...tips}</row>
+		       <stack style={{Gap: 6, Width: -1}}>{...rows}</stack>
+		       <text props={localize.T("Set your router to the least crowded channel for fewer slowdowns.")} style={palette.StyleMuted} />
+	       </panels.Card>
+}

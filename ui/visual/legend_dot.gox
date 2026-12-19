@@ -1,0 +1,14 @@
+package visual
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+// LegendDot is a colored dot with a label.
+func LegendDot(label string, c giode.Color) giode.Element {
+	return <row style={{Gap: 6, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap}}>
+		       <box style={{Width: 10, Height: 10, BorderRadius: 3, Background: c}} />
+		       <text props={label} style={palette.StyleMuted} />
+	       </row>
+}

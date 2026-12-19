@@ -1,0 +1,110 @@
+package localnet
+
+import (
+	"context"
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/nettools"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/tools/toolkit"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// discoveryTool lists UPnP devices and Bonjour (mDNS) services.
+type discoveryTool struct {
+	shell    *session.State
+	run      *giode.ButtonElement
+	runner   toolkit.ToolRunner
+	upnp     []nettools.UPnPDevice
+	services []nettools.MDNSService
+	errs     []string
+	done     bool
+}
+
+func NewDiscoveryTool(sh *session.State) *discoveryTool {
+	d := &discoveryTool{shell: sh, runner: toolkit.ToolRunner{Shell: sh}}
+	d.run = toolkit.RunButton("Discover", d.start, &d.runner)
+	return d
+}
+
+func (d *discoveryTool) SetTarget(string) {}
+
+func (d *discoveryTool) start() {
+	d.upnp, d.services, d.errs, d.done = nil, nil, nil, false
+	d.runner.Start(func(ctx context.Context) {
+		type res struct {
+			upnp []nettools.UPnPDevice
+			mdns []nettools.MDNSService
+			err  error
+		}
+		ch := make(chan res, 2)
+		go func() { u, err := nettools.DiscoverUPnP(ctx, 4*time.Second); ch <- res{upnp: u, err: err} }()
+		go func() { m, err := nettools.BrowseMDNS(ctx, 4*time.Second); ch <- res{mdns: m, err: err} }()
+		for range 2 {
+			r := <-ch
+			d.runner.Post(func() {
+				if r.upnp != nil {
+					d.upnp = r.upnp
+				}
+				if r.mdns != nil {
+					d.services = r.mdns
+				}
+				if r.err != nil && ctx.Err() == nil {
+					d.errs = append(d.errs, r.err.Error())
+				}
+			})
+		}
+		d.runner.Post(func() { d.done = true })
+	})
+}
+
+func (d *discoveryTool) View(t *toolkit.ToolPage, info toolkit.ToolInfo) giode.Element {
+	form := <row style={{Gap: 12, Align: giode.AlignCenter, Width: -1}}>
+		        <text props={localize.T("Listens for smart TVs, speakers, printers, consoles and media servers announcing themselves.")} style={{Color: "theme.muted", FontSize: palette.SizeSmall, FlexGrow: 1}} />
+		        {toolkit.SyncRunLabel(d.run, "Discover", &d.runner)}
+	        </row>
+	results := []giode.Element{}
+	for _, e := range d.errs {
+		results = append(results, panels.NoticeBanner("info", e, "theme.warning", nil))
+	}
+	if d.runner.Running {
+		results = append(results, <row style={{Gap: 10, Align: giode.AlignCenter}}>
+			                          <spinner style={{Width: 16, Color: "theme.primary"}} />
+			                          <text props={localize.T("Listening for announcements…")} style={palette.StyleMuted} />
+		                          </row>)
+	}
+	if len(d.upnp) > 0 {
+		rows := []giode.Element{}
+		for _, u := range d.upnp {
+			name := localize.NonEmpty(u.FriendlyName, u.Server)
+			sub := strings.Trim(strings.Join([]string{u.Manufacturer, u.ModelName, u.IP}, " · "), " ·")
+			rows = append(rows, discoveryRow("cast", name, sub))
+		}
+		results = append(results, <panels.Card title={localize.T("UPnP devices")} action={<text props={strconv.Itoa(len(d.upnp))} style={palette.StyleMuted} />}>
+			                          <stack style={{Width: -1}}>{...panels.WithDividers(rows)}</stack>
+		                          </panels.Card>)
+	}
+	if len(d.services) > 0 {
+		sort.Slice(d.services, func(i, j int) bool { return d.services[i].Service < d.services[j].Service })
+		rows := []giode.Element{}
+		for _, s := range d.services {
+			sub := s.Service
+			if s.IP != "" {
+				sub += " · " + localize.EndpointLabel(s.IP, s.Port)
+			}
+			rows = append(rows, discoveryRow("radio", localize.NonEmpty(s.Instance, s.Host), sub))
+		}
+		results = append(results, <panels.Card title={localize.T("Bonjour services")} action={<text props={strconv.Itoa(len(d.services))} style={palette.StyleMuted} />}>
+			                          <stack style={{Width: -1}}>{...panels.WithDividers(rows)}</stack>
+		                          </panels.Card>)
+	}
+	if d.done && len(d.upnp) == 0 && len(d.services) == 0 {
+		results = append(results, panels.EmptyState("cast", localize.T("Nothing announced itself"), localize.T("Devices may be asleep, or the network may block multicast."), nil))
+	}
+	return t.ToolFrame(info, form, results...)
+}

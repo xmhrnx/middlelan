@@ -1,0 +1,78 @@
+package lookup
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/input"
+	"github.com/xmhrnx/middlelan/internal/nettools"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/tools/toolkit"
+)
+
+// whoisTool shows registration data for a domain or address.
+type whoisTool struct {
+	shell  *session.State
+	query  *input.Input
+	run    *giode.ButtonElement
+	runner toolkit.ToolRunner
+	result string
+	err    string
+}
+
+func NewWhoisTool(sh *session.State) *whoisTool {
+	w := &whoisTool{shell: sh, runner: toolkit.ToolRunner{Shell: sh}}
+	w.query = controls.TextInput("Domain or IP, e.g. example.com", palette.StyleField).Keyboard(giode.KeyboardURL)
+	w.query.Submit(func(string) { w.start() })
+	w.run = toolkit.RunButton("Look up", w.start, &w.runner)
+	return w
+}
+
+func (w *whoisTool) SetTarget(host string) { w.query.SetText(host) }
+
+func (w *whoisTool) start() {
+	q := strings.TrimSpace(w.query.Text())
+	if q == "" {
+		return
+	}
+	w.result, w.err = "", ""
+	w.runner.Start(func(ctx context.Context) {
+		ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		defer cancel()
+		out, err := nettools.Whois(ctx, q)
+		w.runner.Post(func() {
+			w.result = strings.TrimSpace(out)
+			if err != nil {
+				w.err = err.Error()
+			}
+		})
+	})
+}
+
+func (w *whoisTool) View(t *toolkit.ToolPage, info toolkit.ToolInfo) giode.Element {
+	results := []giode.Element{}
+	if w.err != "" {
+		results = append(results, panels.NoticeBanner("shield-alert", w.err, "theme.warning", nil))
+	}
+	if w.runner.Running {
+		results = append(results, <row style={{Gap: 10, Align: giode.AlignCenter}}>
+			                          <spinner style={{Width: 16, Color: "theme.primary"}} />
+			                          <text props={localize.T("Asking the registry…")} style={palette.StyleMuted} />
+		                          </row>)
+	}
+	if w.result != "" {
+		results = append(results, <panels.Card title={localize.T("Registration")} action={nil}>
+			                          <text props={w.result} style={{Color: "theme.text", FontSize: palette.SizeSmall, FontFamily: palette.FontMono, LineHeight: 18}} selectable="whois" />
+		                          </panels.Card>)
+	}
+	return t.ToolFrame(info, <toolkit.FormRow>
+		                         {w.query}
+		                         {toolkit.SyncRunLabel(w.run, "Look up", &w.runner)}
+	                         </toolkit.FormRow>, results...)
+}

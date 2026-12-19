@@ -1,0 +1,33 @@
+package navigation
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+func (sb *Sidebar) statusView(s giode.PressState) giode.Element {
+	snap := sb.shell.Services.Collector.Snapshot()
+	paused := sb.shell.Services.Collector.Paused()
+	dot, label, sub := giode.Color("theme.success"), localize.T("Monitoring"), localize.T("Every {interval}", "interval", snap.Interval.String())
+	if paused {
+		dot, label, sub = "theme.warning", localize.T("Paused"), localize.T("Click to resume")
+	}
+	bg := palette.ColSurface2
+	if s.Hovered {
+		bg = palette.ColSurface3
+	}
+	icon := "pause"
+	if paused {
+		icon = "play"
+	}
+	return <row style={{Align: giode.AlignCenter, Gap: 10, Padding: giode.UniformInset(12), Background: bg, BorderRadius: 12, Width: -1}}>
+		       <visual.StatusDot c={dot} live={!paused} />
+		       <stack style={{FlexGrow: 1, Gap: 2}}>
+			       <text props={label} style={{Color: "theme.text", FontSize: palette.SizeSmall, FontWeight: giode.FontWeightSemiBold}} />
+			       <text props={sub} style={{Color: "theme.muted", FontSize: palette.SizeTiny}} />
+		       </stack>
+		       <icon props={icon} style={{Width: 16, Color: "theme.muted"}} />
+	       </row>
+}

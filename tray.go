@@ -4,11 +4,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/xmhrnx/giode"
+	"github.com/xmhrnx/giode/v2"
 
 	"github.com/xmhrnx/middlelan/assets"
 	"github.com/xmhrnx/middlelan/internal/monitor"
 	"github.com/xmhrnx/middlelan/ui"
+	"github.com/xmhrnx/middlelan/ui/localize"
 )
 
 // trayPanel is MiddleMan in the system tray (the menu bar on macOS): a
@@ -43,8 +44,8 @@ func (t *trayPanel) refresh(force bool) {
 		return
 	}
 	s := t.c.Snapshot()
-	rates := "↓ " + ui.FormatRate(s.RateRx) + "    ↑ " + ui.FormatRate(s.RateTx)
-	today := giode.Intl("Today {amount}", "amount", ui.FormatBytes(s.TodayRx+s.TodayTx))
+	rates := "↓ " + localize.FormatRate(s.RateRx) + "    ↑ " + localize.FormatRate(s.RateTx)
+	today := giode.Intl("Today {amount}", "amount", localize.FormatBytes(s.TodayRx+s.TodayTx))
 	items := []giode.TrayItem{
 		{Label: rates, Disabled: true},
 		{Label: today, Disabled: true},
@@ -57,7 +58,7 @@ func (t *trayPanel) refresh(force bool) {
 			break
 		}
 		name := a.Name
-		label := name + "   " + ui.FormatRate(a.RateRx+a.RateTx)
+		label := name + "   " + localize.FormatRate(a.RateRx+a.RateTx)
 		items = append(items, giode.TrayAction(label, func() { t.shell.ShowApp(name) }))
 		key += label
 		shown++
@@ -91,6 +92,6 @@ func (t *trayPanel) refresh(force bool) {
 	if changed {
 		t.app.Tray().SetMenu(items...).SetTooltip("MiddleMan  " + rates)
 		// macOS shows a short live title next to the menu bar icon.
-		t.app.Tray().SetTitle("↓" + ui.FormatRate(s.RateRx))
+		t.app.Tray().SetTitle("↓" + localize.FormatRate(s.RateRx))
 	}
 }

@@ -1,0 +1,40 @@
+package protection
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+func (s *SecurityScreen) confirmContent() giode.Element {
+	caps := s.shell.Services.Firewall.Capabilities()
+	points := []string{
+		localize.T("Nothing is blocked until you block a program or an address yourself."),
+		localize.T("Your system's own firewall settings and defaults are never changed."),
+		localize.T("Turning it off removes every rule MiddleMan added."),
+	}
+	if caps.NeedsAdmin {
+		points = append(points, localize.T("Applying rules needs administrator rights."))
+	}
+	if caps.Notes != "" {
+		points = append(points, caps.Notes)
+	}
+	kids := []giode.Element{
+		<row style={{Gap: 12, Align: giode.AlignCenter}}>
+			<visual.IconBadge icon="shield-check" c="theme.primary" size={40} />
+			<text props={localize.T("Turn on the firewall?")} style={palette.StyleHeading} />
+		</row>,
+	}
+	for _, p := range points {
+		kids = append(kids, <row style={{Gap: 8, Width: -1, Wrap: giode.WrapNoWrap}}>
+			                    <text props="•" style={palette.StyleMuted} />
+			                    <text props={p} style={{Color: "theme.text", FontSize: palette.SizeSmall, FlexGrow: 1}} />
+		                    </row>)
+	}
+	kids = append(kids, <row style={{Gap: 8, Justify: giode.JustifyEnd, Width: -1}}>
+		                    {s.cancel}
+		                    {s.enable}
+	                    </row>)
+	return <stack style={{Gap: 12, Width: -1}}>{...kids}</stack>
+}

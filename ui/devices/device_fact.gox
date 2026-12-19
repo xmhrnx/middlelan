@@ -1,0 +1,16 @@
+package devices
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+func deviceFact(label, value string) giode.Element {
+	if value == "" {
+		value = "—"
+	}
+	return <row style={{Gap: 10, Width: -1, Wrap: giode.WrapNoWrap}}>
+		       <text props={label} style={{Color: "theme.muted", FontSize: palette.SizeSmall, Width: 110}} />
+		       <text props={value} style={{Color: "theme.text", FontSize: palette.SizeSmall, FlexGrow: 1}} />
+	       </row>
+}

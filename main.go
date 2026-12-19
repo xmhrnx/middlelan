@@ -6,7 +6,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/xmhrnx/middlelan/internal/adblock"
 	"image"
 	"io/fs"
 	"log"
@@ -15,11 +14,15 @@ import (
 	"strings"
 	"time"
 
+	"github.com/xmhrnx/giode/v2/system/notification"
+	"github.com/xmhrnx/middlelan/internal/adblock"
+
 	gioapp "gioui.org/app"
 	"gioui.org/font"
 	"gioui.org/font/gofont"
 	"gioui.org/font/opentype"
-	"github.com/xmhrnx/giode"
+	"github.com/xmhrnx/giode/v2"
+	giodeapp "github.com/xmhrnx/giode/v2/app"
 
 	"github.com/xmhrnx/middlelan/assets"
 	"github.com/xmhrnx/middlelan/internal/alerts"
@@ -36,6 +39,7 @@ import (
 	"github.com/xmhrnx/middlelan/internal/vpn"
 	"github.com/xmhrnx/middlelan/locales"
 	"github.com/xmhrnx/middlelan/ui"
+	"github.com/xmhrnx/middlelan/ui/session"
 )
 
 func main() {
@@ -45,10 +49,9 @@ func main() {
 }
 
 func run() error {
-	// Names the login entry and other registrations; the giode CLI sets it
-	// from giode.toml, a plain go build doesn't.
-	if giode.AppID == "" {
-		giode.AppID = "com.middlelan.app"
+	// Keep login registration stable when the CLI has not supplied an ID.
+	if giodeapp.AppID == "" {
+		giodeapp.AppID = "com.middlelan.app"
 	}
 	if err := registerFonts(); err != nil {
 		return err
@@ -137,9 +140,13 @@ func run() error {
 		// The interface language: the saved choice, else the system's.
 		Locale: st.Language,
 		Intl:   &giode.IntlOptions{FS: locales.FS, Dir: ".", Fallback: "en"},
-		// A custom title bar (ui/window_bar.go) replaces the OS frame on
-		// desktops; phones have none.
-		Frameless:  !isAndroid,
+		NativeFrame: giode.NativeFrame{
+			Appearance: giode.FrameAppearanceTheme,
+			TitleBar:   "theme.background",
+			TitleText:  "theme.text",
+			Border:     "theme.border",
+			Corners:    giode.FrameCornersRound,
+		},
 		Background: "theme.background",
 		Icon:       assets.Icon,
 		MCP:        debugMCP,
@@ -164,7 +171,7 @@ func run() error {
 		OnShutdown: cancel,
 	})
 
-	shell = ui.NewShell(ctx, ui.Services{
+	shell = ui.NewShell(ctx, session.Services{
 		App: app, Collector: collector, Resolver: resolver, Settings: prefs, Inventory: inv, Scanner: scanner,
 		Router: gateway, Speed: speedlog.Open(dir), Updates: updates.New(giode.AppVersion),
 		Firewall: fw, Alerts: watcher, Threats: threats, Names: names, AdBlock: blocker,
@@ -214,10 +221,7 @@ func run() error {
 		func() time.Duration { return time.Duration(prefs.Get().ScanEveryMinutes) * time.Minute })
 	shell.RefreshNetwork(ctx)
 
-	return app.Run(func() giode.Element {
-		allowViewReattach()
-		return shell.View()
-	})
+	return app.Run(shell.View)
 }
 
 // registerFonts loads Inter for the interface, Vazirmatn for Persian
@@ -288,7 +292,7 @@ func singleInstance(show func()) *giode.SingleInstanceLock {
 }
 
 func notify(app *giode.App, title, body string) {
-	if err := app.Notify(title, body); err != nil {
+	if err := notification.Notify(app, title, body); err != nil {
 		log.Printf("notification: %v", err)
 	}
 }

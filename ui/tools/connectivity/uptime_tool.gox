@@ -1,0 +1,160 @@
+package connectivity
+
+import (
+	"context"
+	"fmt"
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/system/notification"
+	"github.com/xmhrnx/giode/v2/ui/components/input"
+	"github.com/xmhrnx/middlelan/internal/nettools"
+	"github.com/xmhrnx/middlelan/ui/charts"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/tools/toolkit"
+	"github.com/xmhrnx/middlelan/ui/visual"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// uptimeTool pings a reliable host every few seconds, in the background,
+// charting latency and logging outages, like a connection watchdog.
+type uptimeTool struct {
+	shell   *session.State
+	host    *input.Input
+	run     *giode.ButtonElement
+	runner  toolkit.ToolRunner
+	samples []uptimeSample
+	outages []outage
+	started time.Time
+	misses  int
+}
+
+type uptimeSample struct {
+	at  time.Time
+	rtt time.Duration
+	ok  bool
+}
+
+type outage struct {
+	from, to time.Time // to is zero while ongoing
+}
+
+const (
+	uptimeInterval = 3 * time.Second
+	uptimeKeep     = 1200 // one hour
+	outageAfter    = 3    // consecutive misses that make an outage
+)
+
+func NewUptimeTool(sh *session.State) *uptimeTool {
+	u := &uptimeTool{shell: sh, runner: toolkit.ToolRunner{Shell: sh}}
+	u.host = controls.TextInput("Host to watch", palette.StyleField)
+	u.host.SetText("1.1.1.1")
+	u.run = toolkit.RunButton("Start monitoring", u.start, &u.runner)
+	return u
+}
+
+func (u *uptimeTool) SetTarget(host string) { u.host.SetText(host) }
+
+func (u *uptimeTool) start() {
+	host := strings.TrimSpace(u.host.Text())
+	if host == "" {
+		return
+	}
+	u.samples, u.outages, u.started, u.misses = nil, nil, time.Now(), 0
+	u.runner.Start(func(ctx context.Context) {
+		_, _ = nettools.Ping(ctx, host, 0, uptimeInterval, func(r nettools.PingReply) {
+			u.runner.Post(func() { u.add(r) })
+		})
+	})
+}
+
+func (u *uptimeTool) add(r nettools.PingReply) {
+	now := time.Now()
+	u.samples = append(u.samples, uptimeSample{at: now, rtt: r.RTT, ok: r.OK})
+	if len(u.samples) > uptimeKeep {
+		u.samples = u.samples[len(u.samples)-uptimeKeep:]
+	}
+	if r.OK {
+		if u.misses >= outageAfter && len(u.outages) > 0 {
+			u.outages[len(u.outages)-1].to = now
+			if err := notification.Notify(u.shell.Services.App, localize.T("Internet is back"), localize.T("The connection was down for {duration}.", "duration", now.Sub(u.outages[len(u.outages)-1].from).Round(time.Second).String())); err != nil {
+				u.shell.Toast(giode.ToastSuccess, localize.T("Internet is back"))
+			}
+		}
+		u.misses = 0
+		return
+	}
+	u.misses++
+	if u.misses == outageAfter {
+		u.outages = append(u.outages, outage{from: now.Add(-time.Duration(outageAfter-1) * uptimeInterval)})
+		if err := notification.Notify(u.shell.Services.App, localize.T("Internet connection lost"), localize.T("MiddleMan can't reach {host}.", "host", u.host.Text())); err != nil {
+			u.shell.Toast(giode.ToastError, localize.T("Internet connection lost"))
+		}
+	}
+}
+
+func (u *uptimeTool) View(t *toolkit.ToolPage, info toolkit.ToolInfo) giode.Element {
+	results := []giode.Element{}
+	if len(u.samples) > 0 {
+		ok, sum := 0, time.Duration(0)
+		vals := make([]float64, 0, len(u.samples))
+		for _, s := range u.samples {
+			if s.ok {
+				ok++
+				sum += s.rtt
+			}
+			vals = append(vals, float64(s.rtt)/float64(time.Millisecond))
+		}
+		avg := time.Duration(0)
+		if ok > 0 {
+			avg = sum / time.Duration(ok)
+		}
+		upPct := float64(ok) / float64(len(u.samples)) * 100
+		state, tone := localize.T("Online"), giode.Color("theme.success")
+		if u.misses >= outageAfter {
+			state, tone = localize.T("Offline"), "theme.danger"
+		}
+		results = append(results,
+			<panels.ResponsiveGrid minCell={150} maxCols={4} gap={12}>
+				<visual.StatTile icon="signal" label={localize.T("Status")} value={state} note={localize.T("Watching for {duration}", "duration", time.Since(u.started).Round(time.Second).String())} accent={tone} />
+				<visual.StatTile icon="activity" label={localize.T("Average latency")} value={localize.FormatMs(avg)} note="" accent="theme.primary" />
+				<visual.StatTile icon="shield-check" label={localize.T("Uptime")} value={fmt.Sprintf("%.2f%%", upPct)} note={localize.Plural(len(u.samples), "check", "checks")} accent="theme.success" />
+				<visual.StatTile icon="zap" label={localize.T("Outages")} value={strconv.Itoa(len(u.outages))} note={localize.T("3 missed replies in a row")} accent="theme.warning" />
+			</panels.ResponsiveGrid>,
+			<panels.Card title={localize.T("Latency")} action={<text props={localize.T("Every {interval}", "interval", uptimeInterval.String())} style={palette.StyleMuted} />}>
+				{charts.Sparkline(vals, -1, 130, "theme.primary")}
+				{u.lossStrip()}
+			</panels.Card>,
+		)
+		if len(u.outages) > 0 {
+			rows := []giode.Element{}
+			for i := len(u.outages) - 1; i >= 0; i-- {
+				o := u.outages[i]
+				dur := localize.T("ongoing")
+				if !o.to.IsZero() {
+					dur = o.to.Sub(o.from).Round(time.Second).String()
+				}
+				rows = append(rows, <row style={{Gap: 12, Width: -1, Padding: giode.SymmetricInset(2, 6)}}>
+					                    <icon props="zap" style={{Width: 16, Color: "theme.danger"}} />
+					                    <text props={o.from.Format("Jan 2 15:04:05")} style={{Color: "theme.text", FontSize: palette.SizeSmall, FlexGrow: 1}} />
+					                    <text props={dur} style={palette.StyleMuted} />
+				                    </row>)
+			}
+			results = append(results, <panels.Card title={localize.T("Outage log")} action={nil}>
+				                          <stack style={{Width: -1}}>{...rows}</stack>
+			                          </panels.Card>)
+		}
+	}
+	form := <stack style={{Gap: 10, Width: -1}}>
+		        <toolkit.FormRow>
+			        {u.host}
+			        {toolkit.SyncRunLabel(u.run, "Start monitoring", &u.runner)}
+		        </toolkit.FormRow>
+		        <text props={localize.T("Keeps running in the background while MiddleMan is open, and notifies you of outages.")} style={palette.StyleMuted} />
+	        </stack>
+	return t.ToolFrame(info, form, results...)
+}

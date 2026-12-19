@@ -1,0 +1,20 @@
+package panels
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+// emptyState fills a space that has nothing to show yet.
+func EmptyState(icon, title, body string, action giode.Element) giode.Element {
+	kids := []giode.Element{
+		<visual.IconBadge icon={icon} c="theme.primary" size={52} />,
+		<text props={title} style={{Color: "theme.text", FontSize: palette.SizeHeading, FontWeight: giode.FontWeightSemiBold, TextAlign: giode.TextAlignCenter}} />,
+		<text props={body} style={{Color: "theme.muted", FontSize: palette.SizeSmall, TextAlign: giode.TextAlignCenter, MaxWidth: 420}} />,
+	}
+	if action != nil {
+		kids = append(kids, <box style={{Padding: giode.Inset{Top: 6}}}>{action}</box>)
+	}
+	return <giode.EmptyState style={{Align: giode.AlignCenter, Justify: giode.JustifyCenter, Gap: 10, Padding: giode.UniformInset(32), Width: -1}}>{...kids}</giode.EmptyState>
+}

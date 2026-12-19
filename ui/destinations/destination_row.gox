@@ -1,0 +1,39 @@
+package destinations
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/visual"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+// DestinationRow is one owner apps talk to: name, place and apps.
+func DestinationRow(d *Destination) giode.Element {
+	apps := make([]string, 0, len(d.Apps))
+	for a := range d.Apps {
+		apps = append(apps, a)
+	}
+	sort.Strings(apps)
+	if len(apps) > 3 {
+		apps = append(apps[:3], "+"+strconv.Itoa(len(apps)-3))
+	}
+	place := localize.PlaceName(d.Place)
+	if place == "" {
+		place = localize.T("Locating…")
+	}
+	right := localize.Plural(d.Conns, "connection", "connections")
+	if d.Bytes > 0 {
+		right = localize.FormatBytes(d.Bytes)
+	}
+	return <row style={{Align: giode.AlignCenter, Gap: 12, Padding: giode.SymmetricInset(4, 7), Width: -1, Wrap: giode.WrapNoWrap}}>
+		       {visual.CountryBadge(d.CC, d.Scope)}
+		       <stack style={{Gap: 3, FlexGrow: 1, Width: -1}}>
+			       <text props={d.Owner} style={{Color: "theme.text", FontSize: palette.SizeBody, FontWeight: giode.FontWeightMedium, TextOverflow: giode.TextOverflowEllipsis}} />
+			       <text props={place + " · " + strings.Join(apps, ", ")} style={{Color: "theme.muted", FontSize: palette.SizeTiny, TextOverflow: giode.TextOverflowEllipsis}} />
+		       </stack>
+		       <text props={right} style={{Color: "theme.text", FontSize: palette.SizeSmall, FontWeight: giode.FontWeightMedium}} />
+	       </row>
+}

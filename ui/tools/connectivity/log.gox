@@ -1,0 +1,26 @@
+package connectivity
+
+import (
+	"fmt"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+)
+
+func (p *pingTool) log() giode.Element {
+	rows := []giode.Element{}
+	for i := len(p.replies) - 1; i >= 0 && len(rows) < 30; i-- {
+		r := p.replies[i]
+		line := fmt.Sprintf("#%d  %s  time=%s  ttl=%d", r.Seq, r.Addr, localize.FormatMs(r.RTT), r.TTL)
+		c := giode.Color("theme.text")
+		if !r.OK {
+			line, c = fmt.Sprintf("#%d  %s", r.Seq, localize.NonEmpty(r.Err, localize.T("timed out"))), "theme.danger"
+		}
+		rows = append(rows, <text props={line} style={{Color: c, FontSize: palette.SizeSmall, FontFamily: palette.FontMono}} />)
+	}
+	return <panels.Card title={localize.T("Replies")} action={nil}>
+		       <stack style={{Gap: 4}}>{...rows}</stack>
+	       </panels.Card>
+}

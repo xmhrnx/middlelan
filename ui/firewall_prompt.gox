@@ -1,0 +1,104 @@
+package ui
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/dialog"
+	"github.com/xmhrnx/middlelan/internal/firewall"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+// firewallPrompt asks what to do when a program connects for the first
+// time, while the firewall is on and the user opted in. Programs queue up
+// so several new ones are asked about one at a time.
+type firewallPrompt struct {
+	shell  *Shell
+	open   bool
+	queue  []string
+	dialog *dialog.Dialog
+	allow  *giode.ButtonElement
+	block  *giode.ButtonElement
+}
+
+func newFirewallPrompt(sh *Shell) *firewallPrompt {
+	p := &firewallPrompt{shell: sh}
+	p.allow = controls.Button("Allow", palette.StyleOutline).Variant(giode.VariantOutlined).OnClick(p.next)
+	p.block = controls.Button("Block", palette.StylePrimary.With(giode.Styles{Background: "theme.danger", Color: "#ffffff"})).OnClick(func() {
+		if len(p.queue) > 0 {
+			name := p.queue[0]
+			exe := ""
+			if a, ok := sh.FindApp(name); ok {
+				exe = a.Exe
+			}
+			sh.BlockRule(firewall.Rule{App: name, Exe: exe, Note: localize.T("Blocked when it first connected")})
+		}
+		p.next()
+	})
+	p.dialog = <dialog open={&p.open} content={p.content} style={{Background: "theme.surface", BorderRadius: 18, Width: 440}} dismissible={false} />
+	return p
+}
+
+// AskAboutApp queues a program for the first-connection prompt; safe
+// from any goroutine.
+func (sh *Shell) AskAboutApp(name string) {
+	sh.Services.App.Post(func() {
+		p := sh.prompt
+		for _, q := range p.queue {
+			if q == name {
+				return
+			}
+		}
+		p.queue = append(p.queue, name)
+		p.open = true
+		sh.Services.App.ShowWindow()
+	})
+}
+
+func (p *firewallPrompt) next() {
+	if len(p.queue) > 0 {
+		p.queue = p.queue[1:]
+	}
+	p.open = len(p.queue) > 0
+}
+
+func (p *firewallPrompt) content() giode.Element {
+	if len(p.queue) == 0 {
+		return <box />
+	}
+	name := p.queue[0]
+	sub := localize.T("It's using the network for the first time.")
+	if a, ok := p.shell.FindApp(name); ok {
+		if len(a.Endpoints) > 0 {
+			info := p.shell.Services.Resolver.Get(a.Endpoints[0].IP)
+			sub = localize.T("It's connecting to {host}.", "host", info.Name())
+			if pl := localize.PlaceName(info.Place()); pl != "" {
+				sub = localize.T("It's connecting to {host} ({place}).", "host", info.Name(), "place", pl)
+			}
+		}
+		if a.Exe != "" {
+			sub += "\n" + a.Exe
+		}
+	}
+	more := ""
+	if len(p.queue) > 1 {
+		more = localize.PluralText("{count} more programs waiting", len(p.queue)-1)
+	}
+	return <stack style={{Gap: 14, Width: -1}}>
+		       <row style={{Gap: 12, Align: giode.AlignCenter}}>
+			       <visual.AppAvatar name={name} size={44} />
+			       <stack style={{Gap: 3}}>
+				       <text props={name} style={palette.StyleHeading} />
+				       <text props={localize.T("New program on the network")} style={palette.StyleMuted} />
+			       </stack>
+		       </row>
+		       <text props={sub} style={{Color: "theme.text", FontSize: palette.SizeSmall}} />
+		       <text props={localize.T("Blocking adds a firewall rule you can remove in Security at any time.")} style={palette.StyleMuted} />
+		       <row style={{Gap: 8, Align: giode.AlignCenter, Width: -1}}>
+			       <text props={more} style={{Color: "theme.muted", FontSize: palette.SizeSmall, FlexGrow: 1}} />
+			       {p.allow}
+			       {p.block}
+		       </row>
+	       </stack>
+}

@@ -1,0 +1,141 @@
+package protection
+
+import (
+	"context"
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/dialog"
+	"github.com/xmhrnx/giode/v2/ui/components/scroll"
+	"github.com/xmhrnx/giode/v2/ui/components/toggle"
+	"github.com/xmhrnx/middlelan/internal/settings"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+)
+
+// securityScreen gathers the protective features: threat alerts, the
+// firewall (off by default) and how domain names are captured.
+type SecurityScreen struct {
+	elevateButton *giode.ButtonElement
+	shell         *session.State
+	scroll        *scroll.Scroll
+	threats       *toggle.Switch
+	updateLists   *giode.ButtonElement
+	fwSwitch      *toggle.Switch
+	ask           *toggle.Switch
+	confirmOpen   bool
+	confirm       *dialog.Dialog
+	enable        *giode.ButtonElement
+	cancel        *giode.ButtonElement
+	busy          bool
+	vpn           *vpnControl
+	adblock       *adBlockControl
+}
+
+func NewSecurityScreen(sh *session.State) *SecurityScreen {
+	s := &SecurityScreen{shell: sh, vpn: newVPNControl(sh)}
+	s.elevateButton = controls.ElevateButton(sh, giode.Styles{Padding: giode.SymmetricInset(12, 6), BorderRadius: 8, FontSize: palette.SizeSmall})
+	s.adblock = newAdBlockControl(sh, s.vpn)
+	cur := sh.Services.Settings.Get()
+	sw := func(label string, on bool, onChange func(bool)) *toggle.Switch {
+		t := controls.Switch(label, giode.Styles{Color: "theme.text", FontSize: palette.SizeBody, Width: -1}, onChange)
+		t.SetChecked(on)
+		return t
+	}
+	s.threats = sw(localize.Msg("Warn about known malicious destinations"), cur.ThreatAlerts,
+		func(on bool) { sh.UpdateSettings(func(st *settings.Settings) { st.ThreatAlerts = on }) })
+	small := palette.StyleOutline.With(giode.Styles{Padding: giode.SymmetricInset(12, 7), FontSize: palette.SizeSmall})
+	s.updateLists = controls.Button("Update lists now", small).Variant(giode.VariantOutlined).OnClick(func() {
+		go func() {
+			ctx, cancel := context.WithTimeout(sh.Context, 3*time.Minute)
+			defer cancel()
+			if err := sh.Services.Threats.Update(ctx); err != nil {
+				sh.Toast(giode.ToastWarning, localize.T("Some lists couldn't be updated: {error}", "error", err.Error()))
+			} else {
+				sh.Toast(giode.ToastSuccess, localize.T("Threat lists are up to date"))
+			}
+			sh.Redraw()
+		}()
+	})
+	s.fwSwitch = sw(localize.Msg("Block the programs and addresses in my rules"), sh.Services.Firewall != nil && sh.Services.Firewall.Enabled(), func(on bool) {
+		if on {
+			s.fwSwitch.SetChecked(false) // until confirmed
+			s.confirmOpen = true
+			return
+		}
+		s.setFirewall(false)
+	})
+	s.ask = sw(localize.Msg("Ask me when a program connects for the first time"), cur.FirewallAsk,
+		func(on bool) { sh.UpdateSettings(func(st *settings.Settings) { st.FirewallAsk = on }) })
+	s.enable = controls.Button("Turn on", palette.StylePrimary).OnClick(func() {
+		s.confirmOpen = false
+		s.setFirewall(true)
+	})
+	s.cancel = controls.Button("Cancel", palette.StyleGhost).Variant(giode.VariantGhost).OnClick(func() { s.confirmOpen = false })
+	s.confirm = <dialog open={&s.confirmOpen} content={s.confirmContent} style={{Background: "theme.surface", BorderRadius: 18, Width: 480}} />
+	s.scroll = <scroll props={s.content} style={{Width: -1, Height: -1, ScrollBar: giode.ScrollBar{AutoHide: true, Width: 6}}} />
+	return s
+}
+
+// setFirewall turns the firewall on or off in the background (the system
+// calls can take a moment and may ask for administrator rights).
+func (s *SecurityScreen) setFirewall(on bool) {
+	fw := s.shell.Services.Firewall
+	if fw == nil || s.busy {
+		return
+	}
+	s.busy = true
+	go func() {
+		var err error
+		if on {
+			err = fw.Enable()
+		} else {
+			err = fw.Disable()
+		}
+		s.shell.Services.App.Post(func() {
+			s.busy = false
+			s.fwSwitch.SetChecked(fw.Enabled())
+			switch {
+			case err != nil && on:
+				s.shell.Toast(giode.ToastError, localize.T("Couldn't turn the firewall on: {error}", "error", err.Error()))
+			case err != nil:
+				s.shell.Toast(giode.ToastError, localize.T("Couldn't remove every rule: {error}", "error", err.Error()))
+			case on:
+				s.shell.Toast(giode.ToastSuccess, localize.T("Firewall on. Only the programs and addresses you block are affected."))
+			default:
+				s.shell.Toast(giode.ToastSuccess, localize.T("Firewall off. Every rule MiddleMan added was removed."))
+			}
+		})
+	}()
+}
+
+func (s *SecurityScreen) View() giode.Element {
+	return <box style={{Width: -1, Height: -1}}>
+		       {s.scroll}
+		       {s.confirm}
+	       </box>
+}
+
+func (s *SecurityScreen) content() giode.Element {
+	sh := s.shell
+	active := 0
+	if sh.Services.Alerts != nil {
+		active = sh.Services.Alerts.Active()
+	}
+	sub := localize.T("No threats found")
+	if active > 0 {
+		sub = localize.PluralText("{count} alerts need your attention", active)
+	}
+	return <panels.PageBody>
+		       <panels.PageHeader title={localize.T("Security")} subtitle={sub} />
+		       {s.alertsCard()}
+		       {s.firewallCard()}
+		       {s.vpn.card()}
+		       {s.adblock.card()}
+		       {s.threatCard()}
+		       {s.namesCard()}
+	       </panels.PageBody>
+}

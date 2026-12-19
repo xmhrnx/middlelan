@@ -1,0 +1,40 @@
+package connectivity
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/nettools"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"strconv"
+)
+
+func (t *traceTool) hopRow(h nettools.Hop) giode.Element {
+	dot := giode.Color("theme.primary")
+	name, sub := h.Host, h.Addr
+	switch {
+	case h.Timeout:
+		dot, name, sub = "theme.muted", localize.T("No reply"), localize.T("This router doesn't answer probes")
+	case h.Reached:
+		dot = "theme.success"
+	}
+	if name == "" {
+		name = h.Addr
+		if info, ok := t.shell.Services.Resolver.Peek(h.Addr); ok && info.Owner() != "" {
+			sub = h.Addr + " · " + info.Owner()
+		}
+	}
+	rtt := ""
+	if !h.Timeout {
+		rtt = localize.FormatMs(h.RTT)
+	}
+	return <row style={{Gap: 12, Align: giode.AlignCenter, Padding: giode.SymmetricInset(4, 7), Width: -1, Wrap: giode.WrapNoWrap}}>
+		       <box style={{Width: 28, Height: 28, BorderRadius: 14, Background: giode.Mix(dot, "theme.surface", 0.18), Align: giode.AlignCenter, Justify: giode.JustifyCenter}}>
+			       <text props={strconv.Itoa(h.TTL)} style={{Color: dot, FontSize: palette.SizeTiny, FontWeight: giode.FontWeightBold}} />
+		       </box>
+		       <stack style={{Gap: 2, FlexGrow: 1, Width: -1}}>
+			       <text props={name} style={{Color: "theme.text", FontSize: palette.SizeBody, TextOverflow: giode.TextOverflowEllipsis}} />
+			       <text props={sub} style={{Color: "theme.muted", FontSize: palette.SizeTiny, FontFamily: palette.FontMono}} />
+		       </stack>
+		       <text props={rtt} style={{Color: "theme.text", FontSize: palette.SizeSmall, FontWeight: giode.FontWeightMedium}} />
+	       </row>
+}

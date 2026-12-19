@@ -1,0 +1,59 @@
+package navigation
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/session"
+)
+
+// Sidebar is the desktop navigation: the brand, the pages and the
+// monitoring status.
+type Sidebar struct {
+	shell *session.State
+	items []*giode.PressableElement
+	pause *giode.PressableElement
+}
+
+func NewSidebar(sh *session.State) *Sidebar {
+	sb := &Sidebar{shell: sh}
+	for i, n := range session.NavItems {
+		hint := giode.FormatShortcut(NavShortcut(i))
+		if n.Screen == session.ScreenSettings {
+			hint = giode.FormatShortcut("Mod+,")
+		}
+		item := <pressable props={func(s giode.PressState) giode.Element {
+			        return sb.itemView(n, hint, s)
+		        }} onClick={func(giode.ClickEvent) { sh.Navigate(n.Screen) }} />
+		localize.Localized(func() { item.Label(localize.T(n.Label)) })
+		sb.items = append(sb.items, item)
+	}
+	sb.pause = <pressable props={func(s giode.PressState) giode.Element {
+		           return sb.statusView(s)
+	           }} onClick={func(giode.ClickEvent) { sh.TogglePause() }} />
+	localize.Localized(func() { sb.pause.Label(localize.T("Pause or resume monitoring")) })
+	return sb
+}
+
+// View draws the sidebar.
+func (sb *Sidebar) View() giode.Element {
+	snap := sb.shell.Services.Collector.Snapshot()
+	kids := []giode.Element{<box style={{Height: 4}} />}
+	for _, it := range sb.items {
+		kids = append(kids, it)
+	}
+	kids = append(kids,
+		<box style={{FlexGrow: 1}} />,
+		<stack style={{Gap: 8, Padding: giode.Inset{Bottom: 10}}}>
+			{throughputMini(localize.T("Download"), snap.RateRx, palette.ColDown)}
+			{throughputMini(localize.T("Upload"), snap.RateTx, palette.ColUp)}
+		</stack>,
+		sb.pause,
+	)
+	return <stack style={{
+		       Width: 236, Height: -1, Padding: giode.UniformInset(14), Gap: 4, Background: palette.ColSidebar,
+		       BorderColor: "theme.border",
+	       }}>
+		       {...kids}
+	       </stack>
+}

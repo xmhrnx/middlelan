@@ -1,0 +1,80 @@
+package overview
+
+import (
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/scroll"
+	"github.com/xmhrnx/middlelan/internal/monitor"
+	"github.com/xmhrnx/middlelan/ui/charts"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+// DashboardScreen is the overview: live rates, today's totals, the busiest
+// apps and where traffic goes.
+type DashboardScreen struct {
+	shell   *session.State
+	scroll  *scroll.Scroll
+	allApps *giode.ButtonElement
+	allDest *giode.ButtonElement
+	notices *limitsNotice
+}
+
+func NewDashboardScreen(sh *session.State) *DashboardScreen {
+	d := &DashboardScreen{shell: sh, notices: newLimitsNotice(sh)}
+	d.scroll = <scroll props={d.content} style={{Width: -1, Height: -1, ScrollBar: giode.ScrollBar{AutoHide: true, Width: 6}}} />
+	d.allApps = controls.Button("All apps", palette.StyleOutline).Variant(giode.VariantOutlined).OnClick(func() { sh.Navigate(session.ScreenApps) })
+	d.allDest = controls.Button("Map", palette.StyleOutline).Variant(giode.VariantOutlined).OnClick(func() { sh.Navigate(session.ScreenMap) })
+	return d
+}
+
+func (d *DashboardScreen) View() giode.Element { return d.scroll }
+
+func (d *DashboardScreen) content() giode.Element {
+	snap := d.shell.Services.Collector.Snapshot()
+	week := d.week()
+	return <panels.PageBody>
+		       <panels.PageHeader title={localize.T("Overview")} subtitle={localize.T("Live network activity on this device")} />
+		       {d.notices.view(snap)}
+		       {d.tiles(snap)}
+		       <panels.Card title={localize.T("Live throughput")} action={<text props={historySpan(snap)} style={palette.StyleMuted} />}>
+			       <charts.RateChart points={snap.History} height={190} />
+		       </panels.Card>
+		       <panels.ResponsiveGrid minCell={380} maxCols={2} gap={18}>
+			       {d.topApps(snap)}
+			       {d.topDestinations(snap)}
+		       </panels.ResponsiveGrid>
+		       <panels.Card title={localize.T("Last 7 days")} action={<visual.RatePair rx={localize.FormatBytes(sumDays(week, true))} tx={localize.FormatBytes(sumDays(week, false))} size={12} />}>
+			       <charts.UsageBars days={week} height={140} />
+		       </panels.Card>
+	       </panels.PageBody>
+}
+
+func (d *DashboardScreen) week() []monitor.DayUsage {
+	return d.shell.Services.Collector.Store().Daily("", 7, time.Now())
+}
+
+func sumDays(days []monitor.DayUsage, rx bool) uint64 {
+	var t uint64
+	for _, d := range days {
+		if rx {
+			t += d.Rx
+		} else {
+			t += d.Tx
+		}
+	}
+	return t
+}
+
+func historySpan(s *monitor.Snapshot) string {
+	if len(s.History) < 2 {
+		return localize.T("Collecting…")
+	}
+	span := s.History[len(s.History)-1].Time.Sub(s.History[0].Time).Round(time.Second)
+	return localize.T("Last {duration}", "duration", span.String())
+}

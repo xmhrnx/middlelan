@@ -1,0 +1,21 @@
+package visual
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	props "github.com/xmhrnx/giode/v2/ui/styles/properties"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+// RatePair shows a download and an upload figure side by side.
+func RatePair(rx, tx string, size float32) giode.Element {
+	return <row style={{Gap: 12, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap}}>
+		       <row style={{Gap: 4, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap}}>
+			       <icon props="arrow-down" style={{Width: props.Width(size + 2), Color: palette.ColDown}} />
+			       <text props={rx} style={{Color: "theme.text", FontSize: props.FontSize(size), FontWeight: giode.FontWeightMedium}} />
+		       </row>
+		       <row style={{Gap: 4, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap}}>
+			       <icon props="arrow-up" style={{Width: props.Width(size + 2), Color: palette.ColUp}} />
+			       <text props={tx} style={{Color: "theme.text", FontSize: props.FontSize(size), FontWeight: giode.FontWeightMedium}} />
+		       </row>
+	       </row>
+}

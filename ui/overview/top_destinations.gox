@@ -1,0 +1,26 @@
+package overview
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/monitor"
+	"github.com/xmhrnx/middlelan/ui/destinations"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/panels"
+)
+
+func (d *DashboardScreen) topDestinations(s *monitor.Snapshot) giode.Element {
+	dests := destinations.GroupDestinations(s.Apps, d.shell.Services.Resolver, false)
+	rows := []giode.Element{}
+	for i, dst := range dests {
+		if i == 6 {
+			break
+		}
+		rows = append(rows, destinations.DestinationRow(dst))
+	}
+	if len(rows) == 0 {
+		rows = append(rows, panels.EmptyState("globe", localize.T("No destinations yet"), localize.T("Remote hosts show up here with their owner and location."), nil))
+	}
+	return <panels.Card title={localize.T("Where traffic goes")} action={d.allDest}>
+		       <stack style={{Gap: 2, Width: -1}}>{...rows}</stack>
+	       </panels.Card>
+}

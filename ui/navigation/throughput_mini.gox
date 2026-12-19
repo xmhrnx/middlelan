@@ -1,0 +1,16 @@
+package navigation
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+// throughputMini is a one-line live rate for the sidebar.
+func throughputMini(label string, rate float64, c giode.Color) giode.Element {
+	return <row style={{Align: giode.AlignCenter, Gap: 8, Padding: giode.SymmetricInset(6, 0)}}>
+		       <box style={{Width: 8, Height: 8, BorderRadius: 4, Background: c}} />
+		       <text props={label} style={{Color: "theme.muted", FontSize: palette.SizeSmall, FlexGrow: 1}} />
+		       <text props={localize.FormatRate(rate)} style={{Color: "theme.text", FontSize: palette.SizeSmall, FontWeight: giode.FontWeightSemiBold}} />
+	       </row>
+}

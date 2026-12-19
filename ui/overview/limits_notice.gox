@@ -1,0 +1,56 @@
+package overview
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/system/elevate"
+	"github.com/xmhrnx/middlelan/internal/monitor"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+)
+
+// limitsNotice explains what the platform hides and offers the fix:
+// administrator rights on desktops, Usage Access on Android.
+type limitsNotice struct {
+	elevate   *giode.ButtonElement
+	usage     *giode.ButtonElement
+	dismissed string
+	dismiss   *giode.ButtonElement
+}
+
+func newLimitsNotice(sh *session.State) *limitsNotice {
+	n := &limitsNotice{}
+	small := giode.Styles{Padding: giode.SymmetricInset(12, 6), BorderRadius: 8, FontSize: palette.SizeSmall}
+	n.elevate = controls.ElevateButton(sh, small)
+	n.usage = controls.Button("Grant Usage Access", palette.StylePrimary.With(small)).OnClick(func() {
+		if err := monitor.OpenUsageAccessSettings(); err != nil {
+			sh.Toast(giode.ToastError, err.Error())
+		}
+	})
+	n.dismiss = controls.Button("Hide", palette.StyleGhost.With(small)).Variant(giode.VariantGhost).OnClick(func() {
+		n.dismissed = sh.Services.Collector.Snapshot().Limits
+	})
+	return n
+}
+
+func (n *limitsNotice) view(s *monitor.Snapshot) giode.Element {
+	if s.Err != "" {
+		return panels.NoticeBanner("shield-alert", localize.T("Monitoring error: {error}", "error", s.Err), "theme.danger", nil)
+	}
+	if s.Limits == "" || s.Limits == n.dismissed {
+		return nil
+	}
+	var action giode.Element = n.dismiss
+	switch {
+	case !monitor.UsageAccess():
+		action = n.usage
+	case !elevate.IsElevated() && session.CanElevate():
+		action = <row style={{Gap: 8, Wrap: giode.WrapNoWrap}}>
+			         {n.dismiss}
+			         {n.elevate}
+		         </row>
+	}
+	return panels.NoticeBanner("info", s.Limits, "theme.info", action)
+}

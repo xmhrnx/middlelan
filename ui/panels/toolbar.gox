@@ -1,0 +1,13 @@
+package panels
+
+import (
+	"github.com/xmhrnx/giode/v2"
+)
+
+// Toolbar puts a search field first and controls after it, wrapping on
+// narrow screens.
+func Toolbar(search giode.Element, controls ...giode.Element) giode.Element {
+	kids := []giode.Element{<box style={{FlexGrow: 1, MinWidth: 220, Width: -1}}>{search}</box>}
+	kids = append(kids, controls...)
+	return <row style={{Gap: 10, Align: giode.AlignCenter, Width: -1}}>{...kids}</row>
+}

@@ -1,0 +1,107 @@
+package devices
+
+import (
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/scroll"
+	"github.com/xmhrnx/giode/v2/ui/components/segmented"
+	"github.com/xmhrnx/middlelan/internal/inventory"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+)
+
+// devicesScreen finds and lists the devices on the local network.
+type DevicesScreen struct {
+	shell  *session.State
+	scroll *scroll.Scroll
+	scan   *giode.ButtonElement
+	filter *segmented.Control
+	dialog *deviceDialog
+}
+
+func NewDevicesScreen(sh *session.State) *DevicesScreen {
+	d := &DevicesScreen{shell: sh, dialog: newDeviceDialog(sh)}
+	d.scan = <button props={localize.T("Scan network")} style={palette.StylePrimary} icon={<icon props="radar" style={{Width: 16}} />} onClick={func() {
+		         if running, _, _, _ := sh.Services.Scanner.Status(); running {
+			         sh.Services.Scanner.Stop()
+			         return
+		         }
+		         sh.Services.Scanner.Start(sh.Context)
+	         }} />
+	d.filter = controls.Segmented("Online", "All")
+	d.scroll = <scroll props={d.content} style={{Width: -1, Height: -1, ScrollBar: giode.ScrollBar{AutoHide: true, Width: 6}}} />
+	return d
+}
+
+func (d *DevicesScreen) View() giode.Element {
+	return <box style={{Width: -1, Height: -1}}>
+		       {d.scroll}
+		       {d.dialog.dialog}
+	       </box>
+}
+
+func (d *DevicesScreen) content() giode.Element {
+	sc := d.shell.Services.Scanner
+	running, done, total, err := sc.Status()
+	inv := sc.Inventory()
+	now := time.Now()
+	all := inv.List()
+	online := 0
+	for _, dev := range all {
+		if dev.Online {
+			online++
+		}
+	}
+	if running {
+		d.scan.Label(localize.T("Stop scan"))
+	} else {
+		d.scan.Label(localize.T("Scan network"))
+	}
+	sub := localize.T("Not scanned yet")
+	if t := inv.LastScan(); !t.IsZero() {
+		sub = localize.PluralText("{count} devices online · scanned {ago}", online, "ago", localize.FormatAgo(t, now))
+	}
+	kids := []giode.Element{<panels.PageHeader title={localize.T("Devices")} subtitle={sub}>{d.scan}</panels.PageHeader>}
+	if running {
+		p := float32(0)
+		if total > 0 {
+			p = float32(done) / float32(total)
+		}
+		kids = append(kids, <panels.CardStyled st={giode.Styles{Gap: 8}}>
+			                    <row style={{Gap: 10, Align: giode.AlignCenter}}>
+				                    <spinner style={{Width: 18, Color: "theme.primary"}} />
+				                    <text props={localize.T("Scanning your network… {done} of {total} addresses", "done", done, "total", total)} style={palette.StyleBody} />
+			                    </row>
+			                    <progress value={p} style={{Color: "theme.primary", Background: palette.ColGrid, Height: 6}} />
+		                    </panels.CardStyled>)
+	} else if err != nil {
+		kids = append(kids, panels.NoticeBanner("shield-alert", localize.T("Scan problem: {error}", "error", err.Error()), "theme.warning", nil))
+	}
+	kids = append(kids, d.networkCard(), routerCard(d.shell))
+	rows := []giode.Element{}
+	for _, dev := range all {
+		if d.filter.Selected() == 0 && !dev.Online {
+			continue
+		}
+		rows = append(rows, d.devicePressable(dev.Key))
+	}
+	var list giode.Element = <stack style={{Gap: 2, Width: -1}}>{...rows}</stack>
+	if len(rows) == 0 {
+		list = panels.EmptyState("radar", localize.T("No devices yet"), localize.T("Scan to find the phones, computers, TVs and gadgets on your network. MiddleMan remembers them and tells you when a new one joins."), nil)
+	}
+	kids = append(kids, <panels.Card title={localize.T("On this network")} action={d.filter}>{list}</panels.Card>)
+	return <panels.PageBody>{...kids}</panels.PageBody>
+}
+
+func (d *DevicesScreen) find(key string) (inventory.Device, bool) {
+	for _, dev := range d.shell.Services.Scanner.Inventory().List() {
+		if dev.Key == key {
+			return dev, true
+		}
+	}
+	return inventory.Device{}, false
+}

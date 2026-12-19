@@ -1,0 +1,28 @@
+package toolkit
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+// RunButton toggles between run and stop.
+func RunButton(label string, onRun func(), r *ToolRunner) *giode.ButtonElement {
+	return <button props={label} style={palette.StylePrimary} onClick={func() {
+		       if r.Running {
+			       r.stop()
+			       return
+		       }
+		       onRun()
+	       }} />
+}
+
+// SyncRunLabel updates a run button's label to the runner's state.
+func SyncRunLabel(b *giode.ButtonElement, label string, r *ToolRunner) *giode.ButtonElement {
+	if r.Running {
+		b.Label(localize.T("Stop"))
+	} else {
+		b.Label(localize.T(label))
+	}
+	return b
+}

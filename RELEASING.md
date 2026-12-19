@@ -3,14 +3,14 @@
 Pushing a tag like `v1.0.0` (or "Run workflow" in the Actions tab) runs
 `.github/workflows/release.yml`. The tag sets the version, and a four-part tag
 (`v1.0.0.7`) also sets the build number; otherwise the build number is the
-run number. The workflow runs `go test ./...`, builds every package and, for a
+run number. The workflow runs `giode test ./...`, builds every package and, for a
 tag, attaches them to the GitHub release.
 
 The workflow is written by the Giode CLI from `giode.toml`. After changing
 `[ci]` or a store section, run `giode ci -f`, then redo the three hand edits
 listed in `[ci]` in `giode.toml`:
 
-1. `go install github.com/xmhrnx/giode-cli/cmd/giode@v0.1.35-alpha.1` instead of `@latest`;
+1. `go install github.com/xmhrnx/giode/v2/cli/cmd/giode@v2.0.26-alpha.1` instead of `@latest`;
 2. `go-version-file: go.mod` instead of `go-version: stable`;
 3. in "Build Windows Android", build the APK first, then the Play bundle
    (`aab`) with `tags = "playstore"` added to `giode.toml` for that build only
@@ -131,7 +131,7 @@ App content:
     sampling and alerts running while the app is in the background. Risk:
     `dataSync` is meant for transfers, Google may question it, and Android 15+
     stops a `dataSync` service after 6 hours a day. The type is fixed by the
-    Giode CLI (v0.1.35), not `giode.toml`; if Play rejects it, the option has
+    generated manifest. If Play rejects it, the option has
     to go from the Play build or the CLI must allow `specialUse` there.
 - **Usage access** (`PACKAGE_USAGE_STATS`) needs no form; the in-app button
   opens Settings for the user to grant it.
@@ -235,7 +235,7 @@ on graphite with "See every connection. Know every device."
   programs' names, and the firewall need administrator rights; MiddleMan
   restarts itself elevated through UAC (`ShellExecute runas`). MSIX packages
   can only run elevated when the manifest declares the restricted
-  `allowElevation` capability, which Giode CLI v0.1.35 doesn't write. Test
+  `allowElevation` capability. Check the packaged manifest and test
   "Run as administrator" in the installed Store package. If it fails, the
   Store version runs as a standard user (connections of your own programs,
   no firewall) and the notice should point to the setup program on GitHub.
@@ -266,8 +266,8 @@ button points at the release. They list the system libraries they need, so
 
 ## Before each release
 
-- `gofmt -l .`, `go vet ./...`, `go test ./...`, and
-  `go vet -tags playstore .` (the Play build).
+- `gofmt -l .`, `giode fmt -check .`, `giode test -vet=all ./...`, and
+  `giode test -tags playstore ./...` (the Play build).
 - `giode build linux msix` and `giode manifest android` locally.
 - On Android 16: the Back gesture, the VPN consent, and that the Play build
   has no ad-blocking card.

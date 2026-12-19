@@ -1,0 +1,12 @@
+package controls
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/input"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+// SearchField is a text field styled for filtering lists.
+func SearchField(placeholder string) *input.Input {
+	return <TextInput placeholder={placeholder} st={palette.StyleField.With(giode.Styles{Padding: giode.SymmetricInset(12, 9)})} />
+}

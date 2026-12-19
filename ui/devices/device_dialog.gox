@@ -1,0 +1,124 @@
+package devices
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/dialog"
+	"github.com/xmhrnx/giode/v2/ui/components/input"
+	"github.com/xmhrnx/giode/v2/ui/components/toggle"
+	"github.com/xmhrnx/middlelan/internal/inventory"
+	"github.com/xmhrnx/middlelan/internal/nettools"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/traffic"
+	"github.com/xmhrnx/middlelan/ui/visual"
+	"strings"
+	"time"
+)
+
+// deviceDialog shows a device's details and lets the user name it, trust
+// it, and run tools against it.
+type deviceDialog struct {
+	shell   *session.State
+	isOpen  bool
+	dev     inventory.Device
+	dialog  *dialog.Dialog
+	label   *input.Input
+	trusted *toggle.Switch
+	save    *giode.ButtonElement
+	ping    *giode.ButtonElement
+	ports   *giode.ButtonElement
+	wake    *giode.ButtonElement
+	forget  *giode.ButtonElement
+}
+
+func newDeviceDialog(sh *session.State) *deviceDialog {
+	dd := &deviceDialog{shell: sh}
+	dd.label = controls.TextInput("Name this device", palette.StyleField)
+	dd.trusted = controls.Switch("Known device (no alerts)", giode.Styles{Color: "theme.text", Width: -1}, nil)
+	dd.save = controls.Button("Save", palette.StylePrimary).OnClick(dd.saveChanges)
+	small := palette.StyleOutline.With(giode.Styles{Padding: giode.SymmetricInset(12, 7), FontSize: palette.SizeSmall})
+	dd.ping = controls.Button("Ping", small).Variant(giode.VariantOutlined).Icon(<icon props="activity" style={{Width: 14}} />).OnClick(func() {
+		dd.isOpen = false
+		sh.OpenTool(session.ToolPing, dd.dev.IP)
+	})
+	dd.ports = controls.Button("Scan ports", small).Variant(giode.VariantOutlined).Icon(<icon props="scan-search" style={{Width: 14}} />).OnClick(func() {
+		dd.isOpen = false
+		sh.OpenTool(session.ToolPorts, dd.dev.IP)
+	})
+	dd.wake = controls.Button("Wake", small).Variant(giode.VariantOutlined).Icon(<icon props="power" style={{Width: 14}} />).OnClick(func() {
+		if err := nettools.WakeOnLAN(dd.dev.MAC, ""); err != nil {
+			sh.Toast(giode.ToastError, localize.T("Wake on LAN failed: {error}", "error", err.Error()))
+			return
+		}
+		sh.Toast(giode.ToastSuccess, localize.T("Wake-up packet sent to {device}", "device", dd.dev.Name()))
+	})
+	dd.forget = controls.Button("Forget", small.With(giode.Styles{Color: "theme.danger", BorderColor: palette.ColDangerSoft})).Variant(giode.VariantOutlined).OnClick(func() {
+		if err := sh.Services.Scanner.Inventory().Forget(dd.dev.Key); err != nil {
+			sh.Toast(giode.ToastError, err.Error())
+		}
+		dd.isOpen = false
+	})
+	dd.dialog = <dialog open={&dd.isOpen} content={dd.content} style={{Background: "theme.surface", BorderRadius: 18, Width: 460}} />
+	return dd
+}
+
+func (dd *deviceDialog) open(d inventory.Device) {
+	dd.dev = d
+	dd.label.SetText(d.Label)
+	dd.trusted.SetChecked(d.Trusted)
+	dd.isOpen = true
+}
+
+func (dd *deviceDialog) saveChanges() {
+	label, trusted := strings.TrimSpace(dd.label.Text()), dd.trusted.Checked()
+	err := dd.shell.Services.Scanner.Inventory().Update(dd.dev.Key, func(d *inventory.Device) {
+		d.Label, d.Trusted = label, trusted
+	})
+	if err != nil {
+		dd.shell.Toast(giode.ToastError, localize.T("Couldn't save: {error}", "error", err.Error()))
+		return
+	}
+	dd.isOpen = false
+}
+
+func (dd *deviceDialog) content() giode.Element {
+	d := dd.dev
+
+	ports := []string{}
+	for _, p := range d.OpenPorts {
+		ports = append(ports, traffic.ServiceLabel(p))
+	}
+	actions := []giode.Element{dd.ping, dd.ports}
+	if d.MAC != "" && !d.IsSelf {
+		actions = append(actions, dd.wake)
+	}
+	if !d.IsSelf {
+		actions = append(actions, dd.forget)
+	}
+	return <stack style={{Gap: 14, Width: -1}}>
+		       <row style={{Gap: 14, Align: giode.AlignCenter}}>
+			       <visual.IconBadge icon={DeviceIcon(d.Kind)} c="theme.primary" size={48} />
+			       <stack style={{Gap: 3, FlexGrow: 1}}>
+				       <text props={d.Name()} style={palette.StyleHeading} />
+				       <text props={deviceKindLabel(d.Kind)} style={palette.StyleMuted} />
+			       </stack>
+		       </row>
+		       <stack style={{Gap: 6, Width: -1}}>
+			       {deviceFact(localize.T("IP address"), d.IP)}
+			       {deviceFact(localize.T("MAC address"), strings.ToUpper(d.MAC))}
+			       {deviceFact(localize.T("Maker"), d.Vendor)}
+			       {deviceFact(localize.T("Host name"), d.Hostname)}
+			       {deviceFact(localize.T("Open ports"), strings.Join(ports, ", "))}
+			       {deviceFact(localize.T("First seen"), d.FirstSeen.Local().Format(time.DateTime))}
+			       {deviceFact(localize.T("Last seen"), d.LastSeen.Local().Format(time.DateTime))}
+		       </stack>
+		       {dd.timeline(d)}
+		       <row style={{Gap: 8}}>{...actions}</row>
+		       <divider style={{Color: "theme.border"}} />
+		       {dd.label}
+		       {dd.trusted}
+		       <row style={{Justify: giode.JustifyEnd, Width: -1}}>{dd.save}</row>
+	       </stack>
+}

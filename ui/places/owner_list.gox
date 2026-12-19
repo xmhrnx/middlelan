@@ -1,0 +1,24 @@
+package places
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/destinations"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/panels"
+)
+
+func (m *MapScreen) ownerList(dests []*destinations.Destination) giode.Element {
+	rows := []giode.Element{}
+	for _, d := range dests {
+		if len(rows) == 10 {
+			break
+		}
+		rows = append(rows, destinations.DestinationRow(d))
+	}
+	if len(rows) == 0 {
+		rows = append(rows, panels.EmptyState("server", localize.T("No networks yet"), localize.T("Companies and networks your apps reach appear here."), nil))
+	}
+	return <panels.Card title={localize.T("Networks")} action={nil}>
+		       <stack style={{Gap: 2, Width: -1}}>{...rows}</stack>
+	       </panels.Card>
+}

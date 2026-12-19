@@ -1,0 +1,35 @@
+package traffic
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/monitor"
+	"github.com/xmhrnx/middlelan/ui/session"
+)
+
+// AppPressable is a clickable appRow that opens the app's details. Rows
+// are kept by (scope, name) so their press state survives re-sorting; each
+// frame they draw the latest data for that app.
+func AppPressable(sh *session.State, scope, name string, share float64) giode.Element {
+	type rowState struct {
+		p     *giode.PressableElement
+		share float64
+	}
+	st := giode.Keyed("app-row-"+scope, name, func() *rowState {
+		rs := &rowState{}
+		rs.p = <pressable props={func(s giode.PressState) giode.Element {
+			       a, ok := sh.FindApp(name)
+			       if !ok {
+				       a = monitor.App{Name: name}
+			       }
+			       return appRow(a, rs.share, s, giode.Compact())
+		       }} label={name} onClick={func(e giode.ClickEvent) {
+			       if e.Button != giode.MouseSecondary { // a right-click opens the menu
+				       sh.OpenApp(name)
+			       }
+		       }} />
+		return rs
+	})
+	st.share = share
+	st.p.Context(sh.AppMenu(name))
+	return st.p
+}

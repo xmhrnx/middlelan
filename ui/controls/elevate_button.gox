@@ -1,0 +1,19 @@
+package controls
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/system/elevate"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/session"
+)
+
+func ElevateButton(sh *session.State, style giode.Styles) *giode.ButtonElement {
+	return <Button label="Run as administrator" st={palette.StylePrimary.With(style)} onClick={func() {
+		       go func() {
+			       if err := elevate.Restart(sh.Services.App); err != nil {
+				       sh.Toast(giode.ToastWarning, localize.T("Administrator rights weren't granted: {error}", "error", err.Error()))
+			       }
+		       }()
+	       }} />
+}

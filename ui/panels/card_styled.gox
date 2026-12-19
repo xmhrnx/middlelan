@@ -1,0 +1,11 @@
+package panels
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+// CardStyled is card with extra styles merged over the default.
+func CardStyled(st giode.Styles, body ...giode.Element) giode.Element {
+	return <giode.Card style={palette.StyleCard.With(st)}>{...body}</giode.Card>
+}

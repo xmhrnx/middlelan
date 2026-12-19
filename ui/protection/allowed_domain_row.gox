@@ -1,0 +1,21 @@
+package protection
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/session"
+)
+
+// allowedDomainRow is one domain the user allowed, with Block again.
+func allowedDomainRow(sh *session.State, name string) giode.Element {
+	small := palette.StyleOutline.With(giode.Styles{Padding: giode.SymmetricInset(10, 5), FontSize: palette.SizeTiny})
+	again := giode.Keyed("adblock-disallow", name, func() *giode.ButtonElement {
+		return <button props={localize.T("Block again")} style={small} variant={giode.VariantOutlined} onClick={func() { sh.DisallowDomain(name) }} />
+	})
+	again.Label(localize.T("Block again"))
+	return <row style={{Align: giode.AlignCenter, Gap: 10, Padding: giode.SymmetricInset(2, 8), Width: -1, Wrap: giode.WrapNoWrap}}>
+		       <text props={name} style={{Color: "theme.text", FontSize: palette.SizeSmall, FlexGrow: 1, Width: -1, TextOverflow: giode.TextOverflowEllipsis}} />
+		       {again}
+	       </row>
+}

@@ -1,0 +1,29 @@
+package controls
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/toggle"
+	"github.com/xmhrnx/middlelan/ui/localize"
+)
+
+// Switch is a labelled switch whose label follows the language. A
+// switch's label can't be changed, so a new language rebuilds it in
+// place, keeping its state and onChange (which may be nil).
+func Switch(label string, st giode.Styles, onChange func(bool)) *toggle.Switch {
+	s := <input.switch label={label} style={st} />
+	s.OnChange(onChange)
+	first := true
+	localize.Localized(func() {
+		if first && localize.T(label) == label {
+			first = false
+			return
+		}
+		first = false
+		on := s.Checked()
+		fresh := <input.switch label={localize.T(label)} style={st} />
+		fresh.OnChange(onChange)
+		fresh.SetChecked(on)
+		*s = *fresh
+	})
+	return s
+}

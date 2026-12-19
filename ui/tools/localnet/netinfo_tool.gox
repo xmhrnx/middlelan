@@ -1,0 +1,80 @@
+package localnet
+
+import (
+	"context"
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/tools/toolkit"
+	"github.com/xmhrnx/middlelan/ui/visual"
+	"strconv"
+	"strings"
+)
+
+// netInfoTool shows this device's network configuration.
+type netInfoTool struct {
+	shell   *session.State
+	refresh *giode.ButtonElement
+}
+
+func NewNetInfoTool(sh *session.State) *netInfoTool {
+	n := &netInfoTool{shell: sh}
+	n.refresh = controls.Button("Refresh", palette.StyleOutline).Variant(giode.VariantOutlined).
+		Icon(<icon props="refresh-cw" style={{Width: 14}} />).OnClick(func() { sh.RefreshNetwork(context.Background()) })
+	return n
+}
+
+func (n *netInfoTool) SetTarget(string) {}
+
+func (n *netInfoTool) View(t *toolkit.ToolPage, info toolkit.ToolInfo) giode.Element {
+	ni, pub := n.shell.NetInfo.Load(), n.shell.Public.Load()
+
+	results := []giode.Element{}
+	if ni != nil {
+		results = append(results, <panels.Card title={localize.T("This device")} action={n.refresh}>
+			                          {networkFact(localize.T("Host name"), ni.Hostname)}
+			                          {networkFact(localize.T("Local IP"), ni.LocalIP)}
+			                          {networkFact(localize.T("Subnet"), ni.Subnet)}
+			                          {networkFact(localize.T("Router"), ni.Gateway)}
+			                          {networkFact(localize.T("DNS servers"), strings.Join(ni.DNSServers, ", "))}
+		                          </panels.Card>)
+	}
+	if pub != nil {
+		results = append(results, <panels.Card title={localize.T("Internet")} action={nil}>
+			                          {networkFact(localize.T("Public IP"), pub.IP)}
+			                          {networkFact(localize.T("Provider"), localize.NonEmpty(pub.ISP, pub.Org))}
+			                          {networkFact(localize.T("ASN"), pub.ASN)}
+			                          {networkFact(localize.T("Location"), strings.Trim(strings.Join([]string{pub.City, pub.Region, pub.Country}, ", "), ", "))}
+		                          </panels.Card>)
+	} else if !n.shell.Services.Settings.Get().OnlineLookups {
+		results = append(results, panels.NoticeBanner("info", localize.T("Public IP lookup is off. Turn on online lookups in Settings to see it."), "theme.info", nil))
+	}
+	if ni != nil {
+		rows := []giode.Element{}
+		for _, ifc := range ni.Interfaces {
+			st := <visual.Pill text={localize.T("Down")} fg="theme.muted" />
+			if ifc.Up {
+				st = <visual.Pill text={localize.T("Up")} fg="theme.success" />
+			}
+			rows = append(rows, <row style={{Gap: 12, Align: giode.AlignCenter, Width: -1, Padding: giode.SymmetricInset(2, 6), Wrap: giode.WrapNoWrap}}>
+				                    <icon props="plug" style={{Width: 18, Color: "theme.muted"}} />
+				                    <stack style={{Gap: 2, FlexGrow: 1, Width: -1}}>
+					                    <text props={ifc.Name} style={{Color: "theme.text", FontSize: palette.SizeBody, FontWeight: giode.FontWeightMedium}} />
+					                    <text props={strings.Join(append([]string{strings.ToUpper(ifc.MAC)}, ifc.Addrs...), " · ")} style={{Color: "theme.muted", FontSize: palette.SizeTiny, FontFamily: palette.FontMono}} />
+				                    </stack>
+				                    <text props={"MTU " + strconv.Itoa(ifc.MTU)} style={palette.StyleMuted} />
+				                    {st}
+			                    </row>)
+		}
+		results = append(results, <panels.Card title={localize.T("Interfaces")} action={nil}>
+			                          <stack style={{Width: -1}}>{...panels.WithDividers(rows)}</stack>
+		                          </panels.Card>)
+	}
+	if len(results) == 0 {
+		results = append(results, panels.EmptyState("network", localize.T("Reading network details…"), "", n.refresh))
+	}
+	return t.ToolFrame(info, nil, results...)
+}

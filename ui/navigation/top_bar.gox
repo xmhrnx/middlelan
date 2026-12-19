@@ -1,0 +1,42 @@
+package navigation
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+// TopBar is the phone header: the brand, live rates and settings.
+type TopBar struct {
+	shell    *session.State
+	settings *giode.PressableElement
+}
+
+func NewTopBar(sh *session.State) *TopBar {
+	t := &TopBar{shell: sh}
+	t.settings = <pressable props={func(s giode.PressState) giode.Element {
+		             bg := giode.Color("transparent")
+		             if s.Hovered || s.Pressed || sh.Current == session.ScreenSettings {
+			             bg = palette.ColHover
+		             }
+		             return <box style={{Padding: giode.UniformInset(8), BorderRadius: 10, Background: bg}}>
+			                    <icon props="settings" style={{Width: 20, Color: "theme.text"}} />
+		                    </box>
+	             }} onClick={func(giode.ClickEvent) { sh.Navigate(session.ScreenSettings) }} />
+	localize.Localized(func() { t.settings.Label(localize.T("Settings")) })
+	return t
+}
+
+func (t *TopBar) View() giode.Element {
+	snap := t.shell.Services.Collector.Snapshot()
+	return <row style={{
+		       Width: -1, Align: giode.AlignCenter, Gap: 10, Padding: giode.SymmetricInset(14, 10), Background: palette.ColSidebar, Wrap: giode.WrapNoWrap,
+	       }}>
+		       {visual.LogoMark(28)}
+		       <text props="MiddleMan" style={{Color: "theme.text", FontSize: 16, FontWeight: giode.FontWeightBold, FlexGrow: 1}} />
+		       <visual.RatePair rx={localize.FormatRate(snap.RateRx)} tx={localize.FormatRate(snap.RateTx)} size={11} />
+		       {t.settings}
+	       </row>
+}

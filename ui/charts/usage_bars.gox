@@ -1,0 +1,25 @@
+package charts
+
+import (
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/monitor"
+	"github.com/xmhrnx/middlelan/ui/localize"
+)
+
+// UsageBars is a bar per day, download and upload side by side, with the
+// weekday under each.
+func UsageBars(days []monitor.DayUsage, height int) giode.Element {
+	labels := make([]string, len(days))
+	rx, tx := make([]float64, len(days)), make([]float64, len(days))
+	for i, d := range days {
+		rx[i], tx[i] = float64(d.Rx), float64(d.Tx)
+		labels[i] = d.Day
+		if t, err := time.Parse("2006-01-02", d.Day); err == nil {
+			labels[i] = localize.WeekdayShort(t)
+		}
+	}
+	chart := <barChart series={TrafficSeries(rx, tx)} />
+	return chart.Categories(labels...).Height(height).Legend(giode.ChartLegendNone).Y(ByteAxis()).Animate(false)
+}

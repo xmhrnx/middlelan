@@ -1,0 +1,33 @@
+package controls
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/dropdown"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+// languages are the interface languages, each named in itself; ""
+// follows the system's language.
+var languages = []struct{ code, name string }{
+	{"", localize.Msg("System")}, {"en", "English"}, {"es", "Español"}, {"de", "Deutsch"},
+	{"fr", "Français"}, {"pt", "Português"}, {"fa", "فارسی"},
+}
+
+// LanguagePicker chooses the interface language; onChange gets the
+// chosen language's code.
+func LanguagePicker(cur string, onChange func(code string)) *dropdown.Select {
+	names := make([]string, len(languages))
+	for i, l := range languages {
+		names[i] = l.name
+	}
+	s := <input.select style={palette.StyleField.With(giode.Styles{Width: 160})} options={names} />
+	for i, l := range languages {
+		if l.code == cur {
+			s.SetSelected(i)
+		}
+	}
+	localize.Localized(func() { s.Options()[0] = localize.T(languages[0].name) })
+	s.OnChange(func(i int) { onChange(languages[i].code) })
+	return s
+}

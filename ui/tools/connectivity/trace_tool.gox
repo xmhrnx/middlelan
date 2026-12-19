@@ -1,0 +1,83 @@
+package connectivity
+
+import (
+	"context"
+	"strings"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/input"
+	"github.com/xmhrnx/middlelan/internal/nettools"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/tools/toolkit"
+)
+
+// traceTool shows the route to a host, hop by hop.
+type traceTool struct {
+	shell  *session.State
+	host   *input.Input
+	run    *giode.ButtonElement
+	runner toolkit.ToolRunner
+	hops   []nettools.Hop
+	err    string
+	done   bool
+}
+
+func NewTraceTool(sh *session.State) *traceTool {
+	t := &traceTool{shell: sh, runner: toolkit.ToolRunner{Shell: sh}}
+	t.host = controls.TextInput("Host or IP, e.g. example.com", palette.StyleField).Keyboard(giode.KeyboardURL)
+	t.host.SetText("1.1.1.1")
+	t.host.Submit(func(string) { t.start() })
+	t.run = toolkit.RunButton("Trace", t.start, &t.runner)
+	return t
+}
+
+func (t *traceTool) SetTarget(host string) { t.host.SetText(host) }
+
+func (t *traceTool) start() {
+	host := strings.TrimSpace(t.host.Text())
+	if host == "" {
+		return
+	}
+	t.hops, t.err, t.done = nil, "", false
+	t.runner.Start(func(ctx context.Context) {
+		_, err := nettools.Traceroute(ctx, host, 30, func(h nettools.Hop) {
+			t.runner.Post(func() { t.hops = append(t.hops, h) })
+		})
+		t.runner.Post(func() {
+			t.done = true
+			if err != nil && ctx.Err() == nil {
+				t.err = err.Error()
+			}
+		})
+	})
+}
+
+func (t *traceTool) View(ts *toolkit.ToolPage, info toolkit.ToolInfo) giode.Element {
+	results := []giode.Element{}
+	if t.err != "" {
+		results = append(results, panels.NoticeBanner("shield-alert", t.err, "theme.danger", nil))
+	}
+	if len(t.hops) > 0 || t.runner.Running {
+		rows := []giode.Element{}
+		for _, h := range t.hops {
+			rows = append(rows, t.hopRow(h))
+		}
+		if t.runner.Running {
+			rows = append(rows, <row style={{Gap: 10, Align: giode.AlignCenter, Padding: giode.UniformInset(8)}}>
+				                    <spinner style={{Width: 16, Color: "theme.primary"}} />
+				                    <text props={localize.T("Tracing…")} style={palette.StyleMuted} />
+			                    </row>)
+		}
+		results = append(results, <panels.Card title={localize.T("Route")} action={nil}>
+			                          <stack style={{Width: -1}}>{...rows}</stack>
+		                          </panels.Card>)
+	}
+	return ts.ToolFrame(info, <toolkit.FormRow>
+		                          {t.host}
+		                          {toolkit.SyncRunLabel(t.run, "Trace", &t.runner)}
+	                          </toolkit.FormRow>, results...)
+}

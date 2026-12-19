@@ -1,0 +1,31 @@
+package overview
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/monitor"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/visual"
+	"strconv"
+)
+
+func (d *DashboardScreen) tiles(s *monitor.Snapshot) giode.Element {
+	peakRx, peakTx := 0.0, 0.0
+	for _, p := range s.History {
+		peakRx, peakTx = max(peakRx, p.Rx), max(peakTx, p.Tx)
+	}
+	active, conns := 0, 0
+	for _, a := range s.Apps {
+		if a.Active > 0 {
+			active++
+			conns += a.Active
+		}
+	}
+	return <panels.ResponsiveGrid minCell={150} maxCols={4} gap={12}>
+		       <visual.StatTile icon="arrow-down" label={localize.T("Download")} value={localize.FormatRate(s.RateRx)} note={localize.T("Peak {rate}", "rate", localize.FormatRate(peakRx))} accent={palette.ColDown} />
+		       <visual.StatTile icon="arrow-up" label={localize.T("Upload")} value={localize.FormatRate(s.RateTx)} note={localize.T("Peak {rate}", "rate", localize.FormatRate(peakTx))} accent={palette.ColUp} />
+		       <visual.StatTile icon="activity" label={localize.T("Today")} value={localize.FormatBytes(s.TodayRx + s.TodayTx)} note={localize.T("{down} down · {up} up", "down", localize.FormatBytes(s.TodayRx), "up", localize.FormatBytes(s.TodayTx))} accent="theme.success" />
+		       <visual.StatTile icon="app-window" label={localize.T("Apps online")} value={strconv.Itoa(active)} note={localize.Plural(conns, "open connection", "open connections")} accent="theme.info" />
+	       </panels.ResponsiveGrid>
+}

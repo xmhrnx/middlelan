@@ -1,0 +1,22 @@
+package localnet
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/nettools"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+func findingCard(f nettools.Finding) giode.Element {
+	c := severityColor(f.Severity)
+	return <row style={{Gap: 14, Padding: giode.UniformInset(16), Background: "theme.surface", BorderRadius: 14, BorderWidth: 1, BorderColor: giode.Mix(c, "theme.surface", 0.4), Width: -1, Wrap: giode.WrapNoWrap}}>
+		       <box style={{Width: 4, Height: 40, BorderRadius: 2, Background: c}} />
+		       <stack style={{Gap: 5, FlexGrow: 1, Width: -1}}>
+			       <row style={{Gap: 8, Align: giode.AlignCenter}}>
+				       <text props={f.Title} style={{Color: "theme.text", FontSize: palette.SizeBody, FontWeight: giode.FontWeightSemiBold}} />
+				       <visual.Pill text={f.Severity.String()} fg={c} />
+			       </row>
+			       <text props={f.Detail} style={{Color: "theme.muted", FontSize: palette.SizeSmall}} />
+		       </stack>
+	       </row>
+}

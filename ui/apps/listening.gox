@@ -1,0 +1,38 @@
+package apps
+
+import (
+	"strings"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/monitor"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/traffic"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+func (d *AppDetailScreen) listening(a monitor.App) giode.Element {
+	rows := []giode.Element{}
+	for _, c := range a.Conns {
+		if !c.Listening() {
+			continue
+		}
+		scope := localize.T("Reachable from the network")
+		if c.LocalIP == "127.0.0.1" || c.LocalIP == "::1" {
+			scope = localize.T("This device only")
+		}
+		rows = append(rows, <row style={{Gap: 12, Align: giode.AlignCenter, Padding: giode.SymmetricInset(4, 6), Width: -1}}>
+			                    <visual.IconBadge icon="ear" c="theme.warning" size={28} />
+			                    <text props={strings.ToUpper(c.Proto) + " " + localize.EndpointLabel(c.LocalIP, c.LocalPort)} style={{Color: "theme.text", FontSize: palette.SizeSmall, FontFamily: palette.FontMono, FlexGrow: 1}} />
+			                    <text props={traffic.ServiceName(c.LocalPort)} style={palette.StyleMuted} />
+			                    <text props={scope} style={palette.StyleMuted} />
+		                    </row>)
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	return <panels.Card title={localize.T("Listening ports")} action={nil}>
+		       <stack style={{Width: -1}}>{...rows}</stack>
+	       </panels.Card>
+}

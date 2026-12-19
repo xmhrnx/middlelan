@@ -1,0 +1,25 @@
+package panels
+
+import (
+	"github.com/xmhrnx/giode/v2"
+)
+
+// PageBody wraps a page's content in the standard padding.
+func PageBody(kids ...giode.Element) giode.Element {
+	pad := giode.UniformInset(28)
+	if giode.Compact() {
+		pad = giode.UniformInset(14)
+	}
+	return <stack style={{Gap: 18, Padding: pad, Width: -1, MaxWidth: 1280}}>{...compactKids(kids)}</stack>
+}
+
+// compactKids drops nil elements, so views can return nil for "nothing".
+func compactKids(kids []giode.Element) []giode.Element {
+	out := kids[:0:0]
+	for _, k := range kids {
+		if k != nil {
+			out = append(out, k)
+		}
+	}
+	return out
+}

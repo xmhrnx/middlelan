@@ -1,0 +1,91 @@
+package lookup
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/input"
+	"github.com/xmhrnx/middlelan/internal/nettools"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/tools/toolkit"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+// dnsTool queries DNS records.
+type dnsTool struct {
+	shell        *session.State
+	name, server *input.Input
+	run          *giode.ButtonElement
+	runner       toolkit.ToolRunner
+	records      []nettools.DNSRecord
+	took         time.Duration
+	err          string
+}
+
+func NewDNSTool(sh *session.State) *dnsTool {
+	d := &dnsTool{shell: sh, runner: toolkit.ToolRunner{Shell: sh}}
+	d.name = controls.TextInput("Domain or IP, e.g. example.com", palette.StyleField).Keyboard(giode.KeyboardURL)
+	d.name.Submit(func(string) { d.start() })
+	d.server = controls.TextInput("DNS server (optional), e.g. 1.1.1.1", palette.StyleField)
+	d.run = toolkit.RunButton("Look up", d.start, &d.runner)
+	return d
+}
+
+func (d *dnsTool) SetTarget(host string) { d.name.SetText(host) }
+
+func (d *dnsTool) start() {
+	name := strings.TrimSpace(d.name.Text())
+	if name == "" {
+		return
+	}
+	server := strings.TrimSpace(d.server.Text())
+	d.records, d.err = nil, ""
+	d.runner.Start(func(ctx context.Context) {
+		ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+		start := time.Now()
+		recs, err := nettools.LookupDNS(ctx, name, server)
+		took := time.Since(start)
+		d.runner.Post(func() {
+			d.records, d.took = recs, took
+			if err != nil {
+				d.err = err.Error()
+			}
+		})
+	})
+}
+
+func (d *dnsTool) View(t *toolkit.ToolPage, info toolkit.ToolInfo) giode.Element {
+	form := <stack style={{Gap: 12, Width: -1}}>
+		        <toolkit.FormRow>
+			        {d.name}
+			        {toolkit.SyncRunLabel(d.run, "Look up", &d.runner)}
+		        </toolkit.FormRow>
+		        {d.server}
+	        </stack>
+	results := []giode.Element{}
+	if d.err != "" {
+		results = append(results, panels.NoticeBanner("shield-alert", d.err, "theme.warning", nil))
+	}
+	if len(d.records) > 0 {
+		rows := []giode.Element{}
+		for _, r := range d.records {
+			rows = append(rows, <row style={{Gap: 12, Align: giode.AlignCenter, Width: -1, Wrap: giode.WrapNoWrap, Padding: giode.SymmetricInset(2, 5)}}>
+				                    <box style={{Width: 64}}>
+					                    <visual.Pill text={r.Type} fg="theme.primary" />
+				                    </box>
+				                    <text props={r.Value} style={{Color: "theme.text", FontSize: palette.SizeSmall, FontFamily: palette.FontMono, FlexGrow: 1}} selectable={"dns-" + r.Type + r.Value} />
+			                    </row>)
+		}
+		results = append(results, <panels.Card title={localize.T("Records")} action={<text props={"Answered in " + localize.FormatMs(d.took)} style={palette.StyleMuted} />}>
+			                          <stack style={{Width: -1}}>{...panels.WithDividers(rows)}</stack>
+		                          </panels.Card>)
+	}
+	return t.ToolFrame(info, form, results...)
+}

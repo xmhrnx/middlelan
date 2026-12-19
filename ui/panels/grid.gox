@@ -1,0 +1,10 @@
+package panels
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	props "github.com/xmhrnx/giode/v2/ui/styles/properties"
+)
+
+func grid(cols, gap int, children ...giode.Element) giode.Element {
+	return <simpleGrid columns={cols} style={{Gap: props.Gap(gap), Align: giode.AlignStretch}}>{...children}</simpleGrid>
+}

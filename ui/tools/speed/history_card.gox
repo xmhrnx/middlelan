@@ -1,0 +1,42 @@
+package speed
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/charts"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+func (s *speedTool) historyCard() giode.Element {
+	results := s.shell.Services.Speed.Results(time.Now().AddDate(0, 0, -30))
+	if len(results) == 0 {
+		return nil
+	}
+	down := make([]float64, len(results))
+	rows := []giode.Element{}
+	for i, r := range results {
+		down[i] = r.DownloadMbps
+	}
+	for i := len(results) - 1; i >= 0 && len(rows) < 12; i-- {
+		r := results[i]
+		tag := ""
+		if r.Scheduled {
+			tag = localize.T("scheduled")
+		}
+		rows = append(rows, <row style={{Gap: 12, Width: -1, Padding: giode.SymmetricInset(2, 6), Align: giode.AlignCenter}}>
+			                    <text props={r.When.Format("Mon Jan 2 15:04")} style={{Color: "theme.muted", FontSize: palette.SizeSmall, FlexGrow: 1}} />
+			                    <text props={tag} style={palette.StyleMuted} />
+			                    <visual.RatePair rx={fmt.Sprintf("%.1f", r.DownloadMbps)} tx={fmt.Sprintf("%.1f", r.UploadMbps)} size={12} />
+			                    <text props={fmt.Sprintf("%.0f ms", r.LatencyMs)} style={palette.StyleMuted} />
+		                    </row>)
+	}
+	return <panels.Card title={localize.T("History")} action={<text props={localize.T("Download, last 30 days")} style={palette.StyleMuted} />}>
+		       {charts.Sparkline(down, -1, 90, palette.ColDown)}
+		       <stack style={{Width: -1}}>{...panels.WithDividers(rows)}</stack>
+	       </panels.Card>
+}

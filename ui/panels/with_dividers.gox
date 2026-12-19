@@ -1,0 +1,17 @@
+package panels
+
+import (
+	"github.com/xmhrnx/giode/v2"
+)
+
+// withDividers separates rows with hairlines.
+func WithDividers(rows []giode.Element) []giode.Element {
+	out := make([]giode.Element, 0, len(rows)*2)
+	for i, r := range rows {
+		if i > 0 {
+			out = append(out, <divider style={{Color: "theme.border"}} />)
+		}
+		out = append(out, r)
+	}
+	return out
+}

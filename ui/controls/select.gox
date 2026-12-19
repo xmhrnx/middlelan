@@ -1,0 +1,15 @@
+package controls
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/dropdown"
+	"github.com/xmhrnx/middlelan/ui/localize"
+)
+
+// Select is a dropdown whose options follow the language; the
+// selection stays on the same index.
+func Select(st giode.Styles, labels ...string) *dropdown.Select {
+	s := <input.select style={st} options={append([]string(nil), labels...)} />
+	localize.Localized(func() { translateInto(s.Options(), labels) })
+	return s
+}

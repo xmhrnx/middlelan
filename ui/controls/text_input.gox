@@ -1,0 +1,14 @@
+package controls
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/input"
+	"github.com/xmhrnx/middlelan/ui/localize"
+)
+
+// TextInput is a text field whose placeholder follows the language.
+func TextInput(placeholder string, st giode.Styles) *input.Input {
+	in := <input placeholder={placeholder} style={st} />
+	localize.Localized(func() { in.Placeholder(localize.T(placeholder)) })
+	return in
+}

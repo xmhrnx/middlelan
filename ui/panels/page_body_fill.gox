@@ -1,0 +1,15 @@
+package panels
+
+import (
+	"github.com/xmhrnx/giode/v2"
+)
+
+// PageBodyFill is pageBody for pages whose last child fills the height
+// (a list), rather than scrolling as a whole.
+func PageBodyFill(kids ...giode.Element) giode.Element {
+	pad := giode.UniformInset(28)
+	if giode.Compact() {
+		pad = giode.UniformInset(14)
+	}
+	return <stack style={{Gap: 16, Padding: pad, Width: -1, Height: -1, MaxWidth: 1280}}>{...compactKids(kids)}</stack>
+}

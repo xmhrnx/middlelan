@@ -1,0 +1,14 @@
+package protection
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+// miniStat is a label over a number.
+func miniStat(label, value string) giode.Element {
+	return <stack style={{Gap: 2, Padding: giode.UniformInset(12), Background: palette.ColSurface2, BorderRadius: 12}}>
+		       <text props={value} style={{Color: "theme.text", FontSize: 20, FontWeight: giode.FontWeightBold}} />
+		       <text props={label} style={palette.StyleMuted} />
+	       </stack>
+}

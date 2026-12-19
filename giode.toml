@@ -1,5 +1,5 @@
 # giode.toml configures how the giode CLI builds MiddleMan.
-# Reference: https://github.com/xmhrnx/giode-cli#giodetoml
+# Reference: https://github.com/xmhrnx/giode/tree/main/cli#giodetoml
 
 [app]
 name = "MiddleMan"
@@ -100,11 +100,11 @@ tracking = false
 # GitHub Actions: giode ci writes .github/workflows/release.yml from this.
 # A pushed v* tag (or Run workflow) tests, builds every package and
 # attaches them to the release. After `giode ci -f`, redo three edits:
-#   1. go install github.com/xmhrnx/giode-cli/cmd/giode@v0.1.35-alpha.1
+#   1. go install github.com/xmhrnx/giode/v2/cli/cmd/giode@v2.0.26-alpha.1
 #      instead of @latest (every job);
 #   2. go-version-file: go.mod instead of go-version: stable (every job);
 #   3. in "Build Windows Android", build the APK, then the Play bundle
 #      with tags = "playstore" (no ad blocking: Play forbids it).
 [ci]
 trigger = "tag"
-test = "go test ./..."
+test = "giode test ./..."

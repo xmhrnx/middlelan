@@ -1,0 +1,15 @@
+package charts
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/monitor"
+	"github.com/xmhrnx/middlelan/ui/localize"
+)
+
+func RateChart(points []monitor.RatePoint, height int) giode.Element {
+	rx, tx := make([]float64, len(points)), make([]float64, len(points))
+	for i, p := range points {
+		rx[i], tx[i] = p.Rx, p.Tx
+	}
+	return <areaChart series={TrafficSeries(rx, tx)} height={height} animate={false} x={giode.ChartAxis{Hide: true}} y={giode.ChartAxis{Format: localize.FormatRate}} />
+}

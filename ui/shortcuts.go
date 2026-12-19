@@ -1,34 +1,30 @@
 package ui
 
 import (
-	"strconv"
-
-	"github.com/xmhrnx/giode"
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/navigation"
+	"github.com/xmhrnx/middlelan/ui/session"
 )
-
-// navShortcut is the key that opens the i-th page of the navigation:
-// Mod+1 for Overview, Mod+2 for Apps, and so on.
-func navShortcut(i int) string { return "Mod+" + strconv.Itoa(i+1) }
 
 // newShortcuts builds the app-wide keyboard shortcuts.
 func newShortcuts(sh *Shell) []giode.KeyShortcut {
 	list := []giode.KeyShortcut{
-		giode.Shortcut("Mod+,", func() { sh.navigate(screenSettings) }),
-		giode.Shortcut("Mod+P", sh.togglePause),
+		giode.Shortcut("Mod+,", func() { sh.Navigate(session.ScreenSettings) }),
+		giode.Shortcut("Mod+P", sh.TogglePause),
 		giode.Shortcut("F5", func() {
-			sh.svc.Collector.Refresh()
-			if sh.current == screenDevices {
-				sh.svc.Scanner.Start(sh.ctx)
+			sh.Services.Collector.Refresh()
+			if sh.Current == session.ScreenDevices {
+				sh.Services.Scanner.Start(sh.Context)
 			}
 		}),
 		giode.Shortcut("Mod+F", sh.focusSearch),
 	}
-	for i, n := range navItems {
-		if n.screen == screenSettings {
+	for i, n := range session.NavItems {
+		if n.Screen == session.ScreenSettings {
 			continue
 		}
-		s := n.screen
-		list = append(list, giode.Shortcut(navShortcut(i), func() { sh.navigate(s) }))
+		s := n.Screen
+		list = append(list, giode.Shortcut(navigation.NavShortcut(i), func() { sh.Navigate(s) }))
 	}
 	return list
 }
@@ -36,11 +32,11 @@ func newShortcuts(sh *Shell) []giode.KeyShortcut {
 // focusSearch puts the cursor in the current page's search field,
 // opening Apps when the page has none.
 func (sh *Shell) focusSearch() {
-	switch sh.current {
-	case screenConnections:
-		sh.connections.search.Focus()
+	switch sh.Current {
+	case session.ScreenConnections:
+		sh.connections.Search.Focus()
 	default:
-		sh.navigate(screenApps)
-		sh.apps.search.Focus()
+		sh.Navigate(session.ScreenApps)
+		sh.apps.Search.Focus()
 	}
 }

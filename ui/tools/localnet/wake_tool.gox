@@ -1,0 +1,79 @@
+package localnet
+
+import (
+	"strings"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/input"
+	"github.com/xmhrnx/middlelan/internal/nettools"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/devices"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/tools/toolkit"
+)
+
+// wakeTool sends Wake-on-LAN packets.
+type wakeTool struct {
+	shell     *session.State
+	mac, bcst *input.Input
+	send      *giode.ButtonElement
+	pickers   []*giode.PressableElement
+}
+
+func NewWakeTool(sh *session.State) *wakeTool {
+	w := &wakeTool{shell: sh}
+	w.mac = controls.TextInput("MAC address, e.g. 3C:22:FB:12:34:56", palette.StyleField)
+	w.bcst = controls.TextInput("Broadcast address (optional)", palette.StyleField)
+	w.send = controls.Button("Send", palette.StylePrimary).Icon(<icon props="power" style={{Width: 16}} />).OnClick(func() {
+		mac := strings.TrimSpace(w.mac.Text())
+		if err := nettools.WakeOnLAN(mac, strings.TrimSpace(w.bcst.Text())); err != nil {
+			sh.Toast(giode.ToastError, err.Error())
+			return
+		}
+		sh.Toast(giode.ToastSuccess, localize.T("Magic packet sent to {mac}", "mac", mac))
+	})
+	return w
+}
+
+func (w *wakeTool) SetTarget(mac string) { w.mac.SetText(mac) }
+
+func (w *wakeTool) View(t *toolkit.ToolPage, info toolkit.ToolInfo) giode.Element {
+	rows := []giode.Element{}
+	for _, d := range w.shell.Services.Scanner.Inventory().List() {
+		if d.MAC == "" || d.IsSelf {
+			continue
+		}
+		d := d
+		rows = append(rows, giode.Keyed("wol-pick", d.Key, func() *giode.PressableElement {
+			return <pressable props={func(s giode.PressState) giode.Element {
+				       bg := giode.Color("transparent")
+				       if s.Hovered {
+					       bg = palette.ColHover
+				       }
+				       return <row style={{Gap: 10, Align: giode.AlignCenter, Padding: giode.SymmetricInset(8, 7), Background: bg, BorderRadius: 10, Width: -1}}>
+					              <icon props={devices.DeviceIcon(d.Kind)} style={{Width: 18, Color: "theme.muted"}} />
+					              <text props={d.Name()} style={{Color: "theme.text", FontSize: palette.SizeBody, FlexGrow: 1}} />
+					              <text props={strings.ToUpper(d.MAC)} style={{Color: "theme.muted", FontSize: palette.SizeSmall, FontFamily: palette.FontMono}} />
+				              </row>
+			       }} onClick={func(giode.ClickEvent) { w.mac.SetText(d.MAC) }} />
+		}))
+	}
+	results := []giode.Element{}
+	if len(rows) > 0 {
+		results = append(results, <panels.Card title={localize.T("Known devices")} action={<text props={localize.T("Tap to fill in")} style={palette.StyleMuted} />}>
+			                          <stack style={{Width: -1}}>{...rows}</stack>
+		                          </panels.Card>)
+	}
+	form := <stack style={{Gap: 12, Width: -1}}>
+		        <toolkit.FormRow>
+			        {w.mac}
+			        {w.send}
+		        </toolkit.FormRow>
+		        {w.bcst}
+		        <text props={localize.T("The computer must have Wake-on-LAN enabled in its firmware and be wired to the network.")} style={palette.StyleMuted} />
+	        </stack>
+	return t.ToolFrame(info, form, results...)
+}

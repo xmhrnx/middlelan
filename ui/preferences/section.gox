@@ -1,0 +1,12 @@
+package preferences
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/panels"
+)
+
+func section(title string, rows ...giode.Element) giode.Element {
+	return <panels.Card title={title} action={nil}>
+		       <stack style={{Gap: 14, Width: -1}}>{...rows}</stack>
+	       </panels.Card>
+}

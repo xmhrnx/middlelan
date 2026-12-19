@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/xmhrnx/giode/android"
+	"github.com/xmhrnx/giode/v2/system/android"
 	"github.com/xmhrnx/middlelan/internal/vpn"
 )
 

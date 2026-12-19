@@ -1,0 +1,106 @@
+package tools
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/scroll"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/tools/connectivity"
+	"github.com/xmhrnx/middlelan/ui/tools/localnet"
+	"github.com/xmhrnx/middlelan/ui/tools/lookup"
+	"github.com/xmhrnx/middlelan/ui/tools/speed"
+	"github.com/xmhrnx/middlelan/ui/tools/toolkit"
+	"github.com/xmhrnx/middlelan/ui/tools/wireless"
+)
+
+var toolCatalog = []toolkit.ToolInfo{
+	{ID: session.ToolSpeed, Name: localize.Msg("Speed test"), Desc: localize.Msg("Download, upload, latency and jitter of your internet connection."), Icon: "gauge", Color: "theme.primary"},
+	{ID: session.ToolUptime, Name: localize.Msg("Internet monitor"), Desc: localize.Msg("Watches latency and packet loss continuously and logs outages."), Icon: "signal", Color: "theme.success"},
+	{ID: session.ToolRouter, Name: localize.Msg("Router check"), Desc: localize.Msg("Audits your router for risky open services and DNS hijacking."), Icon: "shield-check", Color: "theme.warning"},
+	{ID: session.ToolWifi, Name: localize.Msg("Wi-Fi analyzer"), Desc: localize.Msg("Signal strength, nearby networks, crowded channels and weak security."), Icon: "wifi", Color: "theme.primary"},
+	{ID: session.ToolDiscovery, Name: localize.Msg("Service discovery"), Desc: localize.Msg("Finds UPnP and Bonjour devices and services on the network."), Icon: "cast", Color: "theme.accent"},
+	{ID: session.ToolPing, Name: localize.Msg("Ping"), Desc: localize.Msg("Measures round-trip time and packet loss to any host."), Icon: "activity", Color: "theme.info"},
+	{ID: session.ToolTrace, Name: localize.Msg("Traceroute"), Desc: localize.Msg("Shows each router between you and a host."), Icon: "route", Color: "theme.accent"},
+	{ID: session.ToolPorts, Name: localize.Msg("Port scanner"), Desc: localize.Msg("Finds open TCP ports and the services behind them."), Icon: "scan-search", Color: "theme.danger"},
+	{ID: session.ToolDNS, Name: localize.Msg("DNS lookup"), Desc: localize.Msg("Queries A, AAAA, MX, TXT, NS and other records."), Icon: "search", Color: "theme.primary"},
+	{ID: session.ToolWhois, Name: localize.Msg("WHOIS"), Desc: localize.Msg("Who owns a domain name or IP address."), Icon: "book-open", Color: "theme.info"},
+	{ID: session.ToolTLS, Name: localize.Msg("Certificate inspector"), Desc: localize.Msg("Checks a site's TLS certificate, chain and expiry."), Icon: "lock", Color: "theme.success"},
+	{ID: session.ToolWake, Name: localize.Msg("Wake on LAN"), Desc: localize.Msg("Turns on a sleeping computer over the network."), Icon: "power", Color: "theme.warning"},
+	{ID: session.ToolNetInfo, Name: localize.Msg("Network info"), Desc: localize.Msg("Interfaces, addresses, router, DNS servers and public IP."), Icon: "network", Color: "theme.accent"},
+	{ID: session.ToolSubnet, Name: localize.Msg("Subnet calculator"), Desc: localize.Msg("Network, broadcast, host range and mask of any CIDR."), Icon: "calculator", Color: "theme.info"},
+}
+
+// tool is one tool's page.
+type tool interface {
+	View(t *toolkit.ToolPage, info toolkit.ToolInfo) giode.Element
+	// setTarget prefills the tool's host field.
+	SetTarget(host string)
+}
+
+// ToolsScreen is the toolbox: a catalog, or the open tool.
+type ToolsScreen struct {
+	shell  *session.State
+	active session.ToolID
+	scroll *scroll.Scroll
+	back   *giode.ButtonElement
+	tools  map[session.ToolID]tool
+	cards  map[session.ToolID]*giode.PressableElement
+}
+
+func NewToolsScreen(sh *session.State) *ToolsScreen {
+	t := &ToolsScreen{shell: sh, cards: map[session.ToolID]*giode.PressableElement{}}
+	t.back = controls.BackButton("Tools", func() { t.active = session.ToolNone })
+	t.tools = map[session.ToolID]tool{
+		session.ToolSpeed: speed.NewSpeedTool(sh), session.ToolPing: connectivity.NewPingTool(sh), session.ToolTrace: connectivity.NewTraceTool(sh), session.ToolPorts: connectivity.NewPortsTool(sh),
+		session.ToolDNS: lookup.NewDNSTool(sh), session.ToolWhois: lookup.NewWhoisTool(sh), session.ToolWake: localnet.NewWakeTool(sh), session.ToolNetInfo: localnet.NewNetInfoTool(sh),
+		session.ToolDiscovery: localnet.NewDiscoveryTool(sh), session.ToolRouter: localnet.NewRouterTool(sh), session.ToolTLS: lookup.NewTLSTool(sh),
+		session.ToolSubnet: localnet.NewSubnetTool(sh), session.ToolUptime: connectivity.NewUptimeTool(sh), session.ToolWifi: wireless.NewWifiTool(sh),
+	}
+	for _, info := range toolCatalog {
+		info := info
+		card := <pressable props={func(s giode.PressState) giode.Element {
+			        return toolCard(info, s)
+		        }} onClick={func(giode.ClickEvent) { t.open(info.ID) }} />
+		localize.Localized(func() { card.Label(localize.T(info.Name)) })
+		t.cards[info.ID] = card
+	}
+	t.scroll = <scroll props={t.content} style={{Width: -1, Height: -1, ScrollBar: giode.ScrollBar{AutoHide: true, Width: 6}}} />
+	return t
+}
+
+func (t *ToolsScreen) open(id session.ToolID) {
+	t.active = id
+	t.scroll.ScrollTo(0)
+}
+
+// OpenWith opens a tool with its host prefilled, from anywhere in the app.
+func (t *ToolsScreen) OpenWith(id session.ToolID, host string) {
+	if tl, ok := t.tools[id]; ok {
+		tl.SetTarget(host)
+	}
+	t.open(id)
+	t.shell.Navigate(session.ScreenTools)
+}
+
+func (t *ToolsScreen) View() giode.Element { return t.scroll }
+
+func (t *ToolsScreen) content() giode.Element {
+	if t.active != session.ToolNone {
+		giode.HandleBack(func() { t.active = session.ToolNone })
+		for _, info := range toolCatalog {
+			if info.ID == t.active {
+				return t.tools[info.ID].View(&toolkit.ToolPage{Back: t.back}, info)
+			}
+		}
+	}
+	cards := make([]giode.Element, 0, len(toolCatalog))
+	for _, info := range toolCatalog {
+		cards = append(cards, t.cards[info.ID])
+	}
+	return <panels.PageBody>
+		       <panels.PageHeader title={localize.T("Tools")} subtitle={localize.T("Everything you need to diagnose and secure your network")} />
+		       <panels.ResponsiveGrid minCell={250} maxCols={3} gap={14}>{...cards}</panels.ResponsiveGrid>
+	       </panels.PageBody>
+}

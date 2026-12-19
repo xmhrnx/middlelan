@@ -1,0 +1,87 @@
+package connectivity
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/input"
+	"github.com/xmhrnx/giode/v2/ui/components/toggle"
+	"github.com/xmhrnx/middlelan/internal/nettools"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/tools/toolkit"
+)
+
+// pingTool measures latency and loss to a host.
+type pingTool struct {
+	shell      *session.State
+	host       *input.Input
+	continuous *toggle.Switch
+	run        *giode.ButtonElement
+	runner     toolkit.ToolRunner
+	replies    []nettools.PingReply
+	stats      *nettools.PingStats
+	err        string
+}
+
+func NewPingTool(sh *session.State) *pingTool {
+	p := &pingTool{shell: sh, runner: toolkit.ToolRunner{Shell: sh}}
+	p.host = controls.TextInput("Host or IP, e.g. 1.1.1.1", palette.StyleField).Keyboard(giode.KeyboardURL)
+	p.host.SetText("1.1.1.1")
+	p.host.Submit(func(string) { p.start() })
+	p.continuous = controls.Switch("Keep pinging", giode.Styles{Color: "theme.text", Width: -1}, nil)
+	p.run = toolkit.RunButton("Ping", p.start, &p.runner)
+	return p
+}
+
+func (p *pingTool) SetTarget(host string) { p.host.SetText(host) }
+
+func (p *pingTool) start() {
+	host := strings.TrimSpace(p.host.Text())
+	if host == "" {
+		return
+	}
+	count := 10
+	if p.continuous.Checked() {
+		count = 0
+	}
+	p.replies, p.stats, p.err = nil, nil, ""
+	p.runner.Start(func(ctx context.Context) {
+		stats, err := nettools.Ping(ctx, host, count, time.Second, func(r nettools.PingReply) {
+			p.runner.Post(func() {
+				p.replies = append(p.replies, r)
+				if len(p.replies) > 300 {
+					p.replies = p.replies[len(p.replies)-300:]
+				}
+			})
+		})
+		p.runner.Post(func() {
+			p.stats = &stats
+			if err != nil && ctx.Err() == nil {
+				p.err = err.Error()
+			}
+		})
+	})
+}
+
+func (p *pingTool) View(t *toolkit.ToolPage, info toolkit.ToolInfo) giode.Element {
+	form := <stack style={{Gap: 12, Width: -1}}>
+		        <toolkit.FormRow>
+			        {p.host}
+			        {toolkit.SyncRunLabel(p.run, "Ping", &p.runner)}
+		        </toolkit.FormRow>
+		        {p.continuous}
+	        </stack>
+	results := []giode.Element{}
+	if p.err != "" {
+		results = append(results, panels.NoticeBanner("shield-alert", p.err, "theme.danger", nil))
+	}
+	if len(p.replies) > 0 || p.stats != nil {
+		results = append(results, p.summary(), p.chart(), p.log())
+	}
+	return t.ToolFrame(info, form, results...)
+}

@@ -1,0 +1,14 @@
+package preferences
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/export"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"io"
+)
+
+func exportButton(sh *session.State, small giode.Styles, label, what, ext string, write func(export.Data, io.Writer) error) *giode.ButtonElement {
+	return controls.Button(label, small).Variant(giode.VariantOutlined).Icon(<icon props="file-down" style={{Width: 14}} />).
+		OnClick(func() { sh.SaveExport(session.ExportName(what, ext), write) })
+}

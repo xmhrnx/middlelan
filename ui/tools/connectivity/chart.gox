@@ -1,0 +1,18 @@
+package connectivity
+
+import (
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/charts"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/panels"
+)
+
+func (p *pingTool) chart() giode.Element {
+	vals := make([]float64, 0, len(p.replies))
+	for _, r := range p.replies {
+		vals = append(vals, float64(r.RTT)/float64(time.Millisecond))
+	}
+	return <panels.Card title={localize.T("Latency")} action={nil}>{charts.Sparkline(vals, -1, 120, "theme.primary")}</panels.Card>
+}

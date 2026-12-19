@@ -1,0 +1,110 @@
+package history
+
+import (
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/scroll"
+	"github.com/xmhrnx/giode/v2/ui/components/segmented"
+	"github.com/xmhrnx/middlelan/internal/monitor"
+	"github.com/xmhrnx/middlelan/ui/charts"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+// HistoryScreen shows usage over time, by hour or day, and which apps
+// used the network in any period ("what used data at 3 a.m.?").
+type HistoryScreen struct {
+	shell    *session.State
+	scroll   *scroll.Scroll
+	span     *segmented.Control
+	chart    *giode.ChartElement
+	selected int
+
+	// period being shown, rebuilt each frame
+	periods []time.Time
+}
+
+// historySpans are the ranges the page offers.
+var historySpans = []struct {
+	label  string
+	hours  int // hourly bars; 0 means daily
+	days   int
+	format string
+}{
+	{localize.Msg("24 hours"), 24, 0, "15:00"},
+	{localize.Msg("7 days"), 0, 7, "Mon 2"},
+	{localize.Msg("30 days"), 0, 30, "Jan 2"},
+	{localize.Msg("90 days"), 0, 90, "Jan 2"},
+}
+
+func NewHistoryScreen(sh *session.State) *HistoryScreen {
+	h := &HistoryScreen{shell: sh, selected: -1}
+	labels := make([]string, len(historySpans))
+	for i, s := range historySpans {
+		labels[i] = s.label
+	}
+	h.span = controls.Segmented(labels...).OnChange(func(int) { h.selected = -1 })
+	h.chart = <barChart series={nil} height={180} animate={false} legend={giode.ChartLegendNone} x={giode.ChartAxis{Hide: true}} y={charts.ByteAxis()} onSelect={func(_, i int) {
+		          if i == h.selected {
+			          i = -1
+		          }
+		          h.selected = i
+	          }} />
+	h.scroll = <scroll props={h.content} style={{Width: -1, Height: -1, ScrollBar: giode.ScrollBar{AutoHide: true, Width: 6}}} />
+	return h
+}
+
+func (h *HistoryScreen) View() giode.Element { return h.scroll }
+
+func (h *HistoryScreen) content() giode.Element {
+	store := h.shell.Services.Collector.Store()
+	now := time.Now()
+	span := historySpans[h.span.Selected()]
+	h.periods = h.periods[:0]
+	var rx, tx []float64
+	var total monitor.ByteCount
+	if span.hours > 0 {
+		for _, u := range store.Hourly("", span.hours, now) {
+			h.periods = append(h.periods, u.Hour)
+			rx, tx = append(rx, float64(u.Rx)), append(tx, float64(u.Tx))
+			total.Rx, total.Tx = total.Rx+u.Rx, total.Tx+u.Tx
+		}
+	} else {
+		for _, u := range store.Daily("", span.days, now) {
+			t, _ := time.ParseInLocation("2006-01-02", u.Day, time.Local)
+			h.periods = append(h.periods, t)
+			rx, tx = append(rx, float64(u.Rx)), append(tx, float64(u.Tx))
+			total.Rx, total.Tx = total.Rx+u.Rx, total.Tx+u.Tx
+		}
+	}
+	if h.selected >= len(h.periods) {
+		h.selected = -1
+	}
+	series := charts.TrafficSeries(rx, tx)
+	for i := range series {
+		series[i].Stack = "usage"
+	}
+	h.chart.SetSeries(series...)
+	axis := []giode.Element{}
+	if n := len(h.periods); n > 0 {
+		for _, i := range []int{0, n / 2, n - 1} {
+			axis = append(axis, <text props={h.periods[i].Format(span.format)} style={palette.StyleMuted} />)
+		}
+	}
+	chart := <panels.Card title={localize.T("Usage")} action={<visual.RatePair rx={localize.FormatBytes(total.Rx)} tx={localize.FormatBytes(total.Tx)} size={12} />}>
+		         {h.chart}
+		         <row style={{Justify: giode.JustifySpaceBetween, Width: -1}}>{...axis}</row>
+		         <text props={localize.T("Click a bar to see which apps used the network then.")} style={palette.StyleMuted} />
+	         </panels.Card>
+	return <panels.PageBody>
+		       <panels.PageHeader title={localize.T("History")} subtitle={localize.T("Usage is kept on this device: hourly for 14 days, daily for 90")}>{h.span}</panels.PageHeader>
+		       {chart}
+		       {h.breakdown(span.hours > 0)}
+		       {h.comparison(now)}
+	       </panels.PageBody>
+}

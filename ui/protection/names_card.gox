@@ -1,0 +1,26 @@
+package protection
+
+import (
+	"strings"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/system/elevate"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+)
+
+func (s *SecurityScreen) namesCard() giode.Element {
+	if s.shell.Services.Names == nil {
+		return nil
+	}
+	var action giode.Element
+	if !elevate.IsElevated() && session.CanElevate() && strings.HasPrefix(s.shell.Services.Names.Method(), "Unavailable") {
+		action = s.elevateButton
+	}
+	return <panels.Card title={localize.T("Domain names")} action={action}>
+		       <text props={localize.T("How MiddleMan learns which sites apps look up: {method}.", "method", s.shell.Services.Names.Method())} style={{Color: "theme.text", FontSize: palette.SizeSmall}} />
+		       <text props={localize.T("Names from encrypted DNS (DNS over HTTPS, used by some browsers) can't be seen; reverse DNS fills in where possible.")} style={palette.StyleMuted} />
+	       </panels.Card>
+}

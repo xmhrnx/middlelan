@@ -1,0 +1,14 @@
+package localnet
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+func subnetFact(label, value string) giode.Element {
+	return <stack style={{Gap: 4}}>
+		       <text props={label} style={palette.StyleLabel} />
+		       <text props={localize.NonEmpty(value, "—")} style={{Color: "theme.text", FontSize: 15, FontWeight: giode.FontWeightMedium, FontFamily: palette.FontMono}} selectable={"subnet-" + label} />
+	       </stack>
+}

@@ -1,0 +1,28 @@
+package connectivity
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/nettools"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"strconv"
+	"strings"
+)
+
+func portRow(r nettools.PortResult) giode.Element {
+	svc := r.Service
+	if svc == "" {
+		svc = localize.T("Unknown service")
+	}
+	kids := []giode.Element{
+		<box style={{Width: 64}}>
+			<text props={strconv.Itoa(r.Port)} style={{Color: "theme.text", FontSize: palette.SizeBody, FontWeight: giode.FontWeightBold, FontFamily: palette.FontMono}} />
+		</box>,
+		<stack style={{Gap: 2, FlexGrow: 1, Width: -1}}>
+			<text props={svc} style={{Color: "theme.text", FontSize: palette.SizeBody}} />
+			<text props={strings.TrimSpace(r.Banner)} style={{Color: "theme.muted", FontSize: palette.SizeTiny, FontFamily: palette.FontMono, TextOverflow: giode.TextOverflowEllipsis}} />
+		</stack>,
+		<text props={localize.FormatMs(r.Latency)} style={palette.StyleMuted} />,
+	}
+	return <row style={{Gap: 12, Align: giode.AlignCenter, Padding: giode.SymmetricInset(10, 8), Width: -1, Background: palette.ColSurface2, BorderRadius: 10, Wrap: giode.WrapNoWrap}}>{...kids}</row>
+}

@@ -1,0 +1,11 @@
+package traffic
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+// ShareBar is a thin bar filled to share (0..1).
+func ShareBar(share float64) giode.Element {
+	return <progress value={float32(min(share, 1))} style={{Width: -1, Height: 4, Background: palette.ColGrid, Color: palette.ColDown}} />
+}

@@ -1,0 +1,17 @@
+package visual
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+// StatTile is a key figure: an icon, a label, a big value and a note.
+func StatTile(icon, label, value, note string, accent giode.Color) giode.Element {
+	return <card style={palette.StyleCard.With(giode.Styles{Padding: giode.UniformInset(16)})}>
+		       <row style={{Align: giode.AlignCenter, Gap: 10, Wrap: giode.WrapNoWrap}}>
+			       {IconBadge(icon, accent, 32)}
+			       <stat label={label} value={value} style={{FlexGrow: 1}} />
+		       </row>
+		       <text props={note} style={palette.StyleMuted} />
+	       </card>
+}

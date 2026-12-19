@@ -1,0 +1,96 @@
+package connections
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/input"
+	"github.com/xmhrnx/giode/v2/ui/components/segmented"
+	"github.com/xmhrnx/middlelan/internal/geo"
+	"github.com/xmhrnx/middlelan/internal/monitor"
+	"github.com/xmhrnx/middlelan/ui/controls"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/panels"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+// ConnectionsScreen lists every open socket on the computer.
+type ConnectionsScreen struct {
+	shell  *session.State
+	Search *input.Input
+	filter *segmented.Control
+	list   *giode.LazyListElement
+	rows   []monitor.Conn
+}
+
+func NewConnectionsScreen(sh *session.State) *ConnectionsScreen {
+	c := &ConnectionsScreen{shell: sh}
+	c.Search = controls.SearchField(localize.Msg("Search by app, address, host or port"))
+	c.filter = controls.Segmented("Internet", "Local", "Listening", "All")
+	c.list = giode.LazyList(
+		func() int { return len(c.rows) },
+		func(i int) any { return c.rows[i].Key },
+		func(i int) giode.Element { return c.row(c.rows[i]) },
+		giode.Styles{Width: -1, Height: -1, ScrollBar: giode.ScrollBar{AutoHide: true, Width: 6}},
+	)
+	return c
+}
+
+func (c *ConnectionsScreen) View() giode.Element {
+	snap := c.shell.Services.Collector.Snapshot()
+	c.rows = c.filtered(snap.Conns)
+	var body giode.Element = c.list
+	if len(c.rows) == 0 {
+		body = panels.EmptyState("waypoints", localize.T("No connections match"), localize.T("Change the filter or search."), nil)
+	}
+	return <panels.PageBodyFill>
+		       <panels.PageHeader title={localize.T("Connections")} subtitle={localize.PluralText("{count} open sockets right now", len(snap.Conns))} />
+		       <panels.Toolbar search={c.Search}>{c.filter}</panels.Toolbar>
+		       <panels.CardStyled st={giode.Styles{FlexGrow: 1, Height: -1, Padding: giode.UniformInset(8)}}>{body}</panels.CardStyled>
+	       </panels.PageBodyFill>
+}
+
+func (c *ConnectionsScreen) filtered(conns []monitor.Conn) []monitor.Conn {
+	q := strings.ToLower(strings.TrimSpace(c.Search.Text()))
+	out := make([]monitor.Conn, 0, len(conns))
+	for _, conn := range conns {
+		scope := geo.Classify(conn.RemoteIP)
+		switch c.filter.Selected() {
+		case 0:
+			if conn.Listening() || scope != geo.ScopePublic {
+				continue
+			}
+		case 1:
+			if conn.Listening() || scope == geo.ScopePublic {
+				continue
+			}
+		case 2:
+			if !conn.Listening() {
+				continue
+			}
+		}
+		if q != "" {
+			info, _ := c.shell.Services.Resolver.Peek(conn.RemoteIP)
+			hay := strings.ToLower(strings.Join([]string{conn.Process, conn.RemoteIP, conn.LocalIP, strconv.Itoa(conn.RemotePort), strconv.Itoa(conn.LocalPort), info.Domain, info.Host, info.Owner(), info.Country}, " "))
+			if !strings.Contains(hay, q) {
+				continue
+			}
+		}
+		out = append(out, conn)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		bi, bj := out[i].Sent+out[i].Recv, out[j].Sent+out[j].Recv
+		if bi != bj {
+			return bi > bj
+		}
+		return out[i].Process < out[j].Process
+	})
+	return out
+}
+
+// ShowOnly shows one program's connections, from its menu.
+func (c *ConnectionsScreen) ShowOnly(app string) {
+	c.Search.SetText(app)
+	c.filter.SetSelected(3)
+}

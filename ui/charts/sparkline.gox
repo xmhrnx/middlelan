@@ -1,0 +1,11 @@
+package charts
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	props "github.com/xmhrnx/giode/v2/ui/styles/properties"
+)
+
+// Sparkline is a tiny trend line of recent values.
+func Sparkline(values []float64, w, h int, c giode.Color) giode.Element {
+	return <giode.Sparkline props={values} style={{Width: props.Width(w), Height: props.Height(h), Color: c}} />
+}

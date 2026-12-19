@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  /* The app's own palettes (ui/theme.go): graphite and champagne gold. */
+  /* The app's own palettes (ui/palette/theme.go): graphite and champagne gold. */
   :root {
     --bg: #0b0b0c;
     --surface: #151516;
@@ -367,7 +367,7 @@
       <div class="facts">
         <div class="fact"><h3>Private by design</h3><p>Usage history stays on the device (90 days). Locating remote IPs uses geojs.io and can be switched off in Settings. <a href="#privacy">Privacy policy</a></p></div>
         <div class="fact"><h3>Six languages</h3><p>English, Español, Deutsch, Français, Português and فارسی (right to left), following the system language or your choice.</p></div>
-        <div class="fact"><h3>Graphite and gold</h3><p>Dark and light themes, the Inter typeface, a custom title bar on desktops and responsive layouts from phone to desktop.</p></div>
+        <div class="fact"><h3>Graphite and gold</h3><p>Dark and light themes, the Inter typeface, themed native desktop frames and responsive layouts from phone to desktop.</p></div>
       </div>
     </div>
   </section>
@@ -376,7 +376,7 @@
     <div class="wrap">
       <div class="kicker">Download</div>
       <h2>One codebase, four platforms.</h2>
-      <p class="sub" style="margin-inline:auto">Packages for every platform are attached to the latest GitHub release. Desktop downloads check for updates daily (you can turn that off); store copies are updated by their store.</p>
+      <p class="sub" style="margin-inline:auto">Packages for every platform are attached to the latest GitHub release. Desktop builds check daily and download verified packages automatically. You can disable this in Settings. Installation is always your choice. Stores update their own copies.</p>
       <div class="card">
         <img src="img/icon.png" alt="MiddleMan icon" width="96" height="96">
         <a class="btn primary" href="https://github.com/xmhrnx/middlelan/releases/latest">Get the latest release</a>
@@ -386,7 +386,7 @@
           <a class="platform" href="https://github.com/xmhrnx/middlelan/releases/latest"><b>Linux</b><small>deb · rpm</small></a>
           <a class="platform" href="https://github.com/xmhrnx/middlelan/releases/latest"><b>Android</b><small>apk</small></a>
         </div>
-        <div class="build"><span class="p">$ </span>go install github.com/xmhrnx/giode-cli/cmd/giode@latest
+        <div class="build"><span class="p">$ </span>go install github.com/xmhrnx/giode/v2/cli/cmd/giode@v2.0.26-alpha.1
 <span class="p">$ </span>git clone https://github.com/xmhrnx/middlelan && cd middlelan
 <span class="p">$ </span>giode run</div>
         <p class="note">Or build it yourself with Go 1.26+ and the Giode CLI.</p>

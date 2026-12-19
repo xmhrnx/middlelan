@@ -1,0 +1,18 @@
+package visual
+
+import (
+	"bytes"
+	"github.com/xmhrnx/giode/v2"
+	props "github.com/xmhrnx/giode/v2/ui/styles/properties"
+	"github.com/xmhrnx/middlelan/assets"
+	"image/png"
+)
+
+var logo, logoErr = png.Decode(bytes.NewReader(assets.Icon))
+
+func LogoMark(size int) giode.Element {
+	if logoErr != nil {
+		return <icon props="activity" style={{Width: props.Width(size)}} />
+	}
+	return <image props={logo} style={{Width: props.Width(size), Height: props.Height(size)}} />
+}

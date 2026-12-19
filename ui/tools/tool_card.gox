@@ -1,0 +1,22 @@
+package tools
+
+import (
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/tools/toolkit"
+	"github.com/xmhrnx/middlelan/ui/visual"
+)
+
+// toolCard is a tool in the catalog.
+func toolCard(info toolkit.ToolInfo, s giode.PressState) giode.Element {
+	border := giode.Color("theme.border")
+	if s.Hovered || s.Pressed {
+		border = giode.Mix(info.Color, "theme.surface", 0.5)
+	}
+	return <box style={palette.StyleCard.With(giode.Styles{BorderColor: border, Gap: 10, Height: 150, Width: -1})}>
+		       <visual.IconBadge icon={info.Icon} c={info.Color} size={40} />
+		       <text props={localize.T(info.Name)} style={{Color: "theme.text", FontSize: 15, FontWeight: giode.FontWeightSemiBold}} />
+		       <text props={localize.T(info.Desc)} style={{Color: "theme.muted", FontSize: palette.SizeSmall, MaxLines: 2}} />
+	       </box>
+}

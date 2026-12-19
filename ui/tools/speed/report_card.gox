@@ -1,0 +1,57 @@
+package speed
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/speedlog"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/panels"
+)
+
+// reportCard grades the last 30 days of tests against the plan.
+func (s *speedTool) reportCard() giode.Element {
+	st := s.shell.Services.Settings.Get()
+	plan := speedlog.Plan{DownloadMbps: st.PlanDownMbps, UploadMbps: st.PlanUpMbps}
+	rep := speedlog.BuildReport(s.shell.Services.Speed.Results(time.Now().AddDate(0, 0, -30)), plan)
+	tone := map[string]giode.Color{"A": "theme.success", "B": "theme.success", "C": "theme.warning", "D": "theme.danger", "F": "theme.danger"}[rep.Grade]
+	if tone == "" {
+		tone = "theme.muted"
+	}
+	badge := <box style={{Width: 64, Height: 64, BorderRadius: 18, Background: giode.Mix(tone, "theme.surface", 0.16), Align: giode.AlignCenter, Justify: giode.JustifyCenter}}>
+		         <text props={rep.Grade} style={{Color: tone, FontSize: 30, FontWeight: giode.FontWeightBold}} />
+	         </box>
+	facts := []string{localize.PluralText("{count} tests in the last 30 days", rep.Tests)}
+	if rep.Tests > 0 {
+		facts = append(facts, localize.T("Median {down}↓ / {up}↑ Mbps, {ping} ms", "down", fmt.Sprintf("%.0f", rep.MedianDown), "up", fmt.Sprintf("%.0f", rep.MedianUp), "ping", fmt.Sprintf("%.0f", rep.MedianPing)),
+			localize.T("Slowest tenth: {down}↓ / {up}↑ Mbps", "down", fmt.Sprintf("%.0f", rep.P10Down), "up", fmt.Sprintf("%.0f", rep.P10Up)))
+		if rep.DownPct > 0 {
+			facts = append(facts, localize.T("{down}% of your plan's download, {up}% of its upload", "down", fmt.Sprintf("%.0f", rep.DownPct), "up", fmt.Sprintf("%.0f", rep.UpPct)))
+		}
+		if len(rep.SlowHours) > 0 {
+			hours := make([]string, len(rep.SlowHours))
+			for i, h := range rep.SlowHours {
+				hours[i] = fmt.Sprintf("%02d:00", h)
+			}
+			facts = append(facts, localize.T("Slow around {hours}", "hours", strings.Join(hours, ", ")))
+		}
+	}
+	lines := []giode.Element{<text props={localize.T(rep.Summary)} style={{Color: "theme.text", FontSize: palette.SizeBody, FontWeight: giode.FontWeightMedium}} />}
+	for _, f := range facts {
+		lines = append(lines, <text props={f} style={palette.StyleMuted} />)
+	}
+	return <panels.Card title={localize.T("Provider report card")} action={nil}>
+		       <row style={{Gap: 16, Align: giode.AlignCenter, Width: -1, Wrap: giode.WrapNoWrap}}>
+			       {badge}
+			       <stack style={{Gap: 4, FlexGrow: 1, Width: -1}}>{...lines}</stack>
+		       </row>
+		       <row style={{Gap: 10, Align: giode.AlignCenter}}>
+			       <text props={localize.T("Your plan")} style={{Color: "theme.text", FontSize: palette.SizeSmall}} />
+			       {s.planDown}
+			       {s.planUp}
+		       </row>
+	       </panels.Card>
+}

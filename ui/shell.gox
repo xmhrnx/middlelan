@@ -1,0 +1,82 @@
+package ui
+
+import (
+	"context"
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/ui/apps"
+	"github.com/xmhrnx/middlelan/ui/connections"
+	"github.com/xmhrnx/middlelan/ui/devices"
+	"github.com/xmhrnx/middlelan/ui/history"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/navigation"
+	"github.com/xmhrnx/middlelan/ui/overview"
+	"github.com/xmhrnx/middlelan/ui/palette"
+	"github.com/xmhrnx/middlelan/ui/places"
+	"github.com/xmhrnx/middlelan/ui/preferences"
+	"github.com/xmhrnx/middlelan/ui/protection"
+	"github.com/xmhrnx/middlelan/ui/session"
+	"github.com/xmhrnx/middlelan/ui/tools"
+)
+
+// Shell is the root of the UI: navigation around the current page.
+type Shell struct {
+	*session.State
+	sidebar   *navigation.Sidebar
+	bottomNav *navigation.BottomNav
+	topBar    *navigation.TopBar
+
+	dashboard   *overview.DashboardScreen
+	apps        *apps.AppsScreen
+	detail      *apps.AppDetailScreen
+	connections *connections.ConnectionsScreen
+	worldMap    *places.MapScreen
+	devices     *devices.DevicesScreen
+	tools       *tools.ToolsScreen
+	settings    *preferences.SettingsScreen
+	history     *history.HistoryScreen
+	security    *protection.SecurityScreen
+	prompt      *firewallPrompt
+
+	shortcuts []giode.KeyShortcut
+}
+
+// NewShell builds the UI. Call it once, before App.Run.
+func NewShell(ctx context.Context, svc session.Services) *Shell {
+	sh := &Shell{State: &session.State{Context: ctx, Services: svc, Toasts: giode.Toaster().Duration(5 * time.Second).Max(3)}}
+	palette.ApplyTheme(svc.Settings.Get().Theme)
+	sh.sidebar = navigation.NewSidebar(sh.State)
+	sh.bottomNav = navigation.NewBottomNav(sh.State)
+	sh.topBar = navigation.NewTopBar(sh.State)
+	sh.dashboard = overview.NewDashboardScreen(sh.State)
+	sh.apps = apps.NewAppsScreen(sh.State)
+	sh.detail = apps.NewAppDetailScreen(sh.State)
+	sh.connections = connections.NewConnectionsScreen(sh.State)
+	sh.worldMap = places.NewMapScreen(sh.State)
+	sh.devices = devices.NewDevicesScreen(sh.State)
+	sh.tools = tools.NewToolsScreen(sh.State)
+	sh.settings = preferences.NewSettingsScreen(sh.State)
+	sh.history = history.NewHistoryScreen(sh.State)
+	sh.security = protection.NewSecurityScreen(sh.State)
+	sh.prompt = newFirewallPrompt(sh)
+	sh.shortcuts = newShortcuts(sh)
+	sh.OpenTool = sh.tools.OpenWith
+	sh.FilterConnections = sh.connections.ShowOnly
+	sh.ShowDetail = sh.detail.Show
+	return sh
+}
+
+// View is the whole window, every frame.
+func (sh *Shell) View() giode.Element {
+	localize.SyncLocale()
+	giode.Shortcuts(sh.shortcuts...)
+	return <box style={{Width: -1, Height: -1, Background: "theme.background"}}>
+		       <responsive>
+			       <breakpoint maxWidth={760} name="compact" view={sh.compactView} />
+			       <breakpoint view={sh.wideView} />
+		       </responsive>
+		       {sh.prompt.dialog}
+		       {sh.Toasts}
+	       </box>
+}

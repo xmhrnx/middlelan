@@ -1,0 +1,40 @@
+package devices
+
+import (
+	"time"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/middlelan/internal/inventory"
+	"github.com/xmhrnx/middlelan/ui/localize"
+	"github.com/xmhrnx/middlelan/ui/palette"
+)
+
+// timeline shows when the device was on the network: a 24-hour strip and
+// the latest joins and departures.
+func (dd *deviceDialog) timeline(d inventory.Device) giode.Element {
+	now := time.Now()
+	events := dd.shell.Services.Scanner.Inventory().Events(d.Key)
+	rows := []giode.Element{
+		<row style={{Width: -1, Justify: giode.JustifySpaceBetween}}>
+			<text props={localize.T("Last 24 hours")} style={palette.StyleLabel} />
+			<text props={localize.T("now")} style={palette.StyleMuted} />
+		</row>,
+		presenceStrip(events, d.Online, 24*time.Hour, now),
+	}
+	for i := len(events) - 1; i >= 0 && len(rows) < 8; i-- {
+		e := events[i]
+		what, c := localize.T("Left the network"), giode.Color("theme.muted")
+		if e.Online {
+			what, c = localize.T("Joined the network"), "theme.success"
+		}
+		rows = append(rows, <row style={{Gap: 8, Align: giode.AlignCenter, Width: -1}}>
+			                    <box style={{Width: 8, Height: 8, BorderRadius: 4, Background: c}} />
+			                    <text props={what} style={{Color: "theme.text", FontSize: palette.SizeSmall, FlexGrow: 1}} />
+			                    <text props={e.At.Local().Format("Mon Jan 2 15:04")} style={palette.StyleMuted} />
+		                    </row>)
+	}
+	if len(events) == 0 {
+		rows = append(rows, <text props={localize.T("Background scans build this timeline as the device comes and goes.")} style={palette.StyleMuted} />)
+	}
+	return <stack style={{Gap: 6, Width: -1}}>{...rows}</stack>
+}
