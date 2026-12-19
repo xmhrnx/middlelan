@@ -111,23 +111,28 @@ builds leave updates to their distribution channel.
 
 ## Building
 
-Use Go 1.26.10 or newer and the matching Giode v2 CLI. The UI uses GOX.
-Use the CLI for application builds and tests so it can translate the views.
-Plain `go test ./internal/...` still works for the backend.
+Use Go 1.26.10 or newer. From the project root, run `go tool giode` to use
+the GOX compiler pinned alongside the Giode library in `go.mod`. A global
+`giode` executable may predate components such as `themeIcon` and `areaChart`
+and report them as undefined. No global install is needed.
 
 ```sh
-go install github.com/xmhrnx/giode/v2/cli/cmd/giode@v2.0.26-alpha.1
-giode test ./...        # compile GOX and run the full suite
-giode fmt -check .      # check GOX formatting
-giode doctor            # what this computer still needs per platform
-giode run               # run on this computer
-giode run android       # build, install and launch on a connected phone
-giode build linux windows deb appimage windows-installer
-giode build android aab # needs the Android SDK, NDK and a JDK
-giode build macos dmg   # on a Mac with Xcode
+go tool giode run               # run on this computer
+go tool giode run macos         # build and launch the .app on a Mac
+go tool giode run android       # build, install and launch on a connected phone
+go tool giode test ./...        # compile GOX and run the full suite
+go tool giode fmt -check .      # check GOX formatting
+go tool giode doctor            # what this computer still needs per platform
+go tool giode build linux windows deb appimage windows-installer
+go tool giode build android aab # needs the Android SDK, NDK and a JDK
+go tool giode build dmg         # on a Mac with Xcode
 ```
 
-`giode ci` already wrote `.github/workflows/release.yml`. Pushing a tag such as `v1.0.0`
+Use `go test ./internal/...` for just the backend. To see startup errors from
+a local macOS build, run `dist/macos/MiddleMan.app/Contents/MacOS/MiddleMan`
+in Terminal after a successful build.
+
+`go tool giode ci` already wrote `.github/workflows/release.yml`. Pushing a tag such as `v1.0.0`
 builds and signs every platform and attaches the packages to a GitHub release.
 
 ## Project layout

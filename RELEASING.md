@@ -3,18 +3,20 @@
 Pushing a tag like `v1.0.0` (or "Run workflow" in the Actions tab) runs
 `.github/workflows/release.yml`. The tag sets the version, and a four-part tag
 (`v1.0.0.7`) also sets the build number; otherwise the build number is the
-run number. The workflow runs `giode test ./...`, builds every package and, for a
+run number. The workflow runs `go tool giode test ./...`, builds every package and, for a
 tag, attaches them to the GitHub release.
 
 The workflow is written by the Giode CLI from `giode.toml`. After changing
-`[ci]` or a store section, run `giode ci -f`, then redo the three hand edits
+`[ci]` or a store section, run `go tool giode ci -f`, then redo the four hand edits
 listed in `[ci]` in `giode.toml`:
 
-1. `go install github.com/xmhrnx/giode/v2/cli/cmd/giode@v2.0.26-alpha.1` instead of `@latest`;
-2. `go-version-file: go.mod` instead of `go-version: stable`;
-3. in "Build Windows Android", build the APK first, then the Play bundle
+1. Remove global CLI installs and use `go tool giode` for each build.
+2. Set `go-version-file: go.mod` for every job.
+3. In "Build Windows Android", build the APK first, then the Play bundle
    (`aab`) with `tags = "playstore"` added to `giode.toml` for that build only
    (see [Google Play](#google-play)).
+4. Run `xcrun swift scripts/ci/macos-launch.swift` after building the DMG.
+   This starts the packaged executable and checks for a visible window before upload.
 
 `.github/workflows/android-vpn-check.yml` is separate: it runs the app in an
 Android emulator and turns the on-device VPN on. Keep it.
@@ -65,7 +67,7 @@ builds unsigned) and the rest of the release still builds.
 
 `release.keystore` (and `*.keystore`, `*.jks`) is in `.gitignore`. `giode.toml`
 sets `keystore = "release.keystore"` under `[android]` even though the file
-only exists in CI: `giode build -release` fails without `android.keystore`,
+only exists in CI: `go tool giode build -release` fails without `android.keystore`,
 so signing with `GIODE_KEYSTORE_PASS` needs it.
 
 ## Google Play
@@ -73,7 +75,7 @@ so signing with `GIODE_KEYSTORE_PASS` needs it.
 ### Set up once
 
 1. Open a Google Play Console developer account.
-2. Create the upload keystore with `giode keystore` (it writes
+2. Create the upload keystore with `go tool giode keystore` (it writes
    `release.keystore`; keep a backup and the password somewhere safe). Add it
    and its password as `ANDROID_KEYSTORE_BASE64` and `GIODE_KEYSTORE_PASS`.
 3. In Play Console, create the app "MiddleMan" (app, free). Package name:
@@ -266,9 +268,9 @@ button points at the release. They list the system libraries they need, so
 
 ## Before each release
 
-- `gofmt -l .`, `giode fmt -check .`, `giode test -vet=all ./...`, and
-  `giode test -tags playstore ./...` (the Play build).
-- `giode build linux msix` and `giode manifest android` locally.
+- `gofmt -l .`, `go tool giode fmt -check .`, `go tool giode test -vet=all ./...`, and
+  `go tool giode test -tags playstore ./...` (the Play build).
+- `go tool giode build linux msix` and `go tool giode manifest android` locally.
 - On Android 16: the Back gesture, the VPN consent, and that the Play build
   has no ad-blocking card.
 - If the privacy behavior changed (a new service, a new permission), update

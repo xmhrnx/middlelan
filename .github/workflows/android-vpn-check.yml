@@ -30,10 +30,9 @@ jobs:
           java-version: 17
       - name: Build a test APK (x86_64, with the automation server)
         run: |
-          go install github.com/xmhrnx/giode/v2/cli/cmd/giode@v2.0.26-alpha.1
           sed -i 's/^package = "\."/package = "."\ntags = "mcpdebug"/' giode.toml
           sed -i 's/^\[android\]/[android]\narch = ["amd64"]/' giode.toml
-          giode build android
+          go tool giode build android
           ls -la dist/android
       - name: Inspect the APK
         run: |

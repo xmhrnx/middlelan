@@ -99,12 +99,12 @@ tracking = false
 
 # GitHub Actions: giode ci writes .github/workflows/release.yml from this.
 # A pushed v* tag (or Run workflow) tests, builds every package and
-# attaches them to the release. After `giode ci -f`, redo three edits:
-#   1. go install github.com/xmhrnx/giode/v2/cli/cmd/giode@v2.0.26-alpha.1
-#      instead of @latest (every job);
-#   2. go-version-file: go.mod instead of go-version: stable (every job);
+# attaches them to the release. After `go tool giode ci -f`, redo four edits.
+#   1. remove global CLI installs and use go tool giode for builds,
+#   2. go-version-file: go.mod instead of go-version: stable (every job),
 #   3. in "Build Windows Android", build the APK, then the Play bundle
 #      with tags = "playstore" (no ad blocking: Play forbids it).
+#   4. run xcrun swift scripts/ci/macos-launch.swift after building the DMG.
 [ci]
 trigger = "tag"
-test = "giode test ./..."
+test = "go tool giode test ./..."
