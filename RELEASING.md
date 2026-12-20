@@ -266,6 +266,14 @@ The `.deb` and `.rpm` are attached to the release, and the website's download
 button points at the release. They list the system libraries they need, so
 `apt` and `dnf` install those too.
 
+## Checking a downloaded Mac build
+
+Run **Check macOS download** in Actions with the numeric run ID from a
+successful release workflow. It copies the app out of that run’s DMG on
+macOS 26, checks its signature and Gatekeeper assessment, verifies that a
+window opens, and reopens the app through Launch Services. It uses the
+original artifact and does not rebuild or publish anything.
+
 ## Before each release
 
 - `gofmt -l .`, `go tool giode fmt -check .`, `go tool giode test -vet=all ./...`, and

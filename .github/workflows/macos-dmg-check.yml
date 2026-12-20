@@ -1,0 +1,61 @@
+name: Check macOS download
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_run:
+        description: GitHub Actions run ID of a successful release build
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  launch:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Require a release build from this repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.release_run }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" |
+            jq -e --arg repo "$GITHUB_REPOSITORY" '
+              .head_repository.full_name == $repo and
+              .path == ".github/workflows/release.yml" and
+              .conclusion == "success" and
+              (.event == "push" or (.event == "workflow_dispatch" and .head_branch == "main"))'
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos
+          run-id: ${{ inputs.release_run }}
+          github-token: ${{ github.token }}
+          path: download
+      - name: Copy MiddleMan out of the disk image
+        run: |
+          echo "::notice::macOS $(sw_vers -productVersion) on $(uname -m)"
+          mount=$(mktemp -d)
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" download/*.dmg
+          trap 'hdiutil detach "$mount"' EXIT
+          mkdir -p dist/macos
+          ditto "$mount/MiddleMan.app" dist/macos/MiddleMan.app
+      - name: Verify code signature and Apple silicon support
+        run: |
+          codesign --verify --deep --strict --verbose=2 dist/macos/MiddleMan.app
+          lipo dist/macos/MiddleMan.app/Contents/MacOS/MiddleMan -verify_arch arm64
+      - name: Check Gatekeeper assessment
+        run: spctl --assess --type execute --verbose=4 dist/macos/MiddleMan.app
+      - name: Verify the installed executable opens a window
+        run: xcrun swift scripts/ci/macos-launch.swift
+      - name: Reopen through Launch Services
+        run: |
+          open -n dist/macos/MiddleMan.app
+          sleep 5
+          pgrep -x MiddleMan
