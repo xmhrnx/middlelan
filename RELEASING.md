@@ -16,7 +16,8 @@ listed in `[ci]` in `giode.toml`:
    (`aab`) with `tags = "playstore"` added to `giode.toml` for that build only
    (see [Google Play](#google-play)).
 4. Run `xcrun swift scripts/ci/macos-launch.swift` after building the DMG.
-   This starts the packaged executable and checks for a visible window before upload.
+   Use a fresh `TMPDIR` with an unreadable `giode-com-middlelan-app.lock`
+   to check that an old administrator lock cannot prevent the window opening.
 
 `.github/workflows/android-vpn-check.yml` is separate: it runs the app in an
 Android emulator and turns the on-device VPN on. Keep it.

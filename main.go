@@ -42,6 +42,8 @@ import (
 	"github.com/xmhrnx/middlelan/ui/session"
 )
 
+const appID = "com.middlelan.app"
+
 func main() {
 	if err := run(); err != nil {
 		log.Fatal(err)
@@ -51,7 +53,7 @@ func main() {
 func run() error {
 	// Keep login registration stable when the CLI has not supplied an ID.
 	if giodeapp.AppID == "" {
-		giodeapp.AppID = "com.middlelan.app"
+		giodeapp.AppID = appID
 	}
 	if err := registerFonts(); err != nil {
 		return err
@@ -121,14 +123,46 @@ func run() error {
 		// off, which is the default anyway.
 		log.Printf("firewall: %v", err)
 	}
-	if fw != nil {
-		// Re-resolve host rules, or, if the firewall is off but the last
-		// run crashed with rules installed, remove them.
+
+	// Giode calls OnStartup only in the primary instance. A forwarded
+	// launch should never refresh firewall rules or start another collector.
+	startServices := func() {
+		if fw != nil {
+			// Re-resolve host rules, or, if the firewall is off but the last
+			// run crashed with rules installed, remove them.
+			go func() {
+				if err := fw.Refresh(); err != nil {
+					log.Printf("firewall: %v", err)
+				}
+			}()
+		}
+
+		tray = setupTray(app, collector, shell)
+		go collector.Run(ctx)
+		// The router is polled every 10 s while the window shows, every
+		// minute in the background.
+		go gateway.Run(ctx, func() time.Duration {
+			if app.WindowVisible() {
+				return 10 * time.Second
+			}
+			return time.Minute
+		})
+		shell.Start(ctx)
+		setVPNHooks(fw, names, blocker, prefs.Get())
+		if blocker != nil {
+			go blocker.Run(ctx, 24*time.Hour, func() bool { return isAndroid && prefs.Get().AdBlock })
+		}
+		go threats.Run(ctx, 24*time.Hour, func() bool { return prefs.Get().ThreatAlerts })
+		go resolver.Run(ctx)
 		go func() {
-			if err := fw.Refresh(); err != nil {
-				log.Printf("firewall: %v", err)
+			if err := names.Run(ctx); err != nil {
+				log.Printf("domain names: %v", err)
 			}
 		}()
+		go scanner.RunPeriodic(ctx,
+			func() bool { return prefs.Get().BackgroundScan },
+			func() time.Duration { return time.Duration(prefs.Get().ScanEveryMinutes) * time.Minute })
+		shell.RefreshNetwork(ctx)
 	}
 
 	app = giode.New(giode.Config{
@@ -155,7 +189,10 @@ func run() error {
 		// Started at login (Settings → Start in the tray), the window
 		// stays hidden and only the tray icon shows.
 		StartInTray:        giode.StartInTrayAtLogin,
-		SingleInstanceLock: singleInstance(func() { app.ShowWindow() }),
+		SingleInstanceLock: singleInstance(os.Geteuid()),
+		Logger:             log.Default(),
+		LogLevel:           giode.LogLevelInfo,
+		OnStartup:          startServices,
 		OnReady: func() {
 			if giode.LaunchedAtLogin() && giode.TraySupported() {
 				collector.SetVisible(false)
@@ -193,33 +230,6 @@ func run() error {
 		}
 		notify(app, giode.Intl("New device on your network"), strings.Join(names, ", "))
 	}
-
-	tray = setupTray(app, collector, shell)
-	go collector.Run(ctx)
-	// The router is polled every 10 s while the window shows, every
-	// minute in the background.
-	go gateway.Run(ctx, func() time.Duration {
-		if app.WindowVisible() {
-			return 10 * time.Second
-		}
-		return time.Minute
-	})
-	shell.Start(ctx)
-	setVPNHooks(fw, names, blocker, prefs.Get())
-	if blocker != nil {
-		go blocker.Run(ctx, 24*time.Hour, func() bool { return isAndroid && prefs.Get().AdBlock })
-	}
-	go threats.Run(ctx, 24*time.Hour, func() bool { return prefs.Get().ThreatAlerts })
-	go resolver.Run(ctx)
-	go func() {
-		if err := names.Run(ctx); err != nil {
-			log.Printf("domain names: %v", err)
-		}
-	}()
-	go scanner.RunPeriodic(ctx,
-		func() bool { return prefs.Get().BackgroundScan },
-		func() time.Duration { return time.Duration(prefs.Get().ScanEveryMinutes) * time.Minute })
-	shell.RefreshNetwork(ctx)
 
 	return app.Run(shell.View)
 }
@@ -279,16 +289,19 @@ func dataDir() (string, error) {
 	return dir, nil
 }
 
-// singleInstance keeps a second launch on desktops from starting another
-// monitor; it brings the running window forward instead. Android already
-// runs one instance per app, and giode's lock file lives in the temp
-// folder, which Android apps can't write: there the lock would report
-// "already running" and the app would exit before opening.
-func singleInstance(show func()) *giode.SingleInstanceLock {
+// Giode stores its private launch token in the temp directory. An elevated
+// restart can inherit the same directory as the desktop user, who cannot
+// read a root-owned token. Scope the lock to the effective user on Unix.
+// Giode raises the existing window when it receives a second launch.
+func singleInstance(uid int) *giode.SingleInstanceLock {
 	if isAndroid {
 		return nil
 	}
-	return &giode.SingleInstanceLock{UniqueID: "com.middlelan.app", OnSecondInstanceLaunch: show}
+	id := appID
+	if uid >= 0 { // Windows reports -1 and uses a per-user temp directory.
+		id = fmt.Sprintf("%s-uid-%d", id, uid)
+	}
+	return &giode.SingleInstanceLock{UniqueID: id}
 }
 
 func notify(app *giode.App, title, body string) {

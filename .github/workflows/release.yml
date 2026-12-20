@@ -129,9 +129,15 @@ jobs:
           release=""
           if [ -n "$MACOS_CERT_BASE64" ]; then release="-release"; fi
           go tool giode build $release dmg
-      - name: Verify MiddleMan opens a window
+      - name: Verify MiddleMan opens with an unreadable legacy administrator lock
         timeout-minutes: 3
-        run: xcrun swift scripts/ci/macos-launch.swift
+        run: |
+          scratch=$(mktemp -d)
+          lock="$scratch/giode-com-middlelan-app.lock"
+          touch "$lock"
+          chmod 000 "$lock"
+          TMPDIR="$scratch" xcrun swift scripts/ci/macos-launch.swift
+          test -f "$lock"
       - uses: actions/upload-artifact@v4
         with:
           name: macos
