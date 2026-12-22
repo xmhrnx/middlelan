@@ -118,24 +118,3 @@ func (s *SettingsScreen) announceUpdate(manual bool) {
 		go notification.Notify(sh.Services.App, msg, localize.T("Open MiddleMan to update."))
 	}
 }
-
-func (s *SettingsScreen) RunUpdateChecks(ctx context.Context) {
-	if updates.StoreManaged() {
-		return
-	}
-	timer := time.NewTimer(time.Minute)
-	defer timer.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-timer.C:
-			s.shell.Services.App.Post(func() {
-				if s.shell.Services.Settings.Get().CheckUpdates {
-					s.checkUpdates(false)
-				}
-			})
-			timer.Reset(24 * time.Hour)
-		}
-	}
-}

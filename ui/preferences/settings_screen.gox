@@ -7,6 +7,7 @@ import (
 	"github.com/xmhrnx/giode/v2/ui/components/segmented"
 	"github.com/xmhrnx/giode/v2/ui/components/toggle"
 	"github.com/xmhrnx/middlelan/internal/export"
+	"github.com/xmhrnx/middlelan/internal/selfupdate"
 	"github.com/xmhrnx/middlelan/internal/settings"
 	"github.com/xmhrnx/middlelan/ui/controls"
 	"github.com/xmhrnx/middlelan/ui/localize"
@@ -98,7 +99,7 @@ func NewSettingsScreen(sh *session.State) *SettingsScreen {
 		exportButton(sh, small, localize.Msg("Destinations (CSV)"), "destinations", "csv", export.Data.DestinationsCSV),
 		exportButton(sh, small, localize.Msg("Everything (JSON)"), "all", "json", export.Data.JSON),
 	}
-	s.updates = settingSwitch(sh, localize.Msg("Check for and download updates daily"), cur.CheckUpdates, func(st *settings.Settings, v bool) { st.CheckUpdates = v })
+	s.updates = settingSwitch(sh, localize.Msg("Download and install updates automatically"), cur.CheckUpdates, func(st *settings.Settings, v bool) { st.CheckUpdates = v; selfupdate.SetEnabled(v) })
 	s.installBtn = controls.Button("Install", palette.StylePrimary.With(small)).OnClick(s.installUpdate)
 	s.checkNow = controls.Button("Check now", small).Variant(giode.VariantOutlined).OnClick(func() { s.checkUpdates(true) })
 	s.scroll = <scroll props={s.content} style={{Width: -1, Height: -1, ScrollBar: giode.ScrollBar{AutoHide: true, Width: 6}}} />

@@ -242,8 +242,7 @@ on graphite with "See every connection. Know every device."
   "Run as administrator" in the installed Store package. If it fails, the
   Store version runs as a standard user (connections of your own programs,
   no firewall) and the notice should point to the setup program on GitHub.
-- **Updates:** a Store copy doesn't check GitHub for updates (the Store
-  updates it); the setting is hidden there.
+- Store installs check release metadata only. The store handles installation.
 - **Start at login** uses the package's startup task (`startup_task = true`);
   Windows lists it under Settings → Apps → Startup.
 

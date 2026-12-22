@@ -2,6 +2,7 @@ package updates
 
 import (
 	"errors"
+	"github.com/xmhrnx/giode/autoupdate"
 	"os"
 	"runtime"
 	"strings"
@@ -17,7 +18,7 @@ var ErrStoreBuild = errors.New("updates for this copy come from its store")
 // installed from an MSIX package.
 func StoreManaged() bool {
 	exe, _ := os.Executable()
-	return storeManaged(runtime.GOOS, exe)
+	return autoupdate.Managed() || storeManaged(runtime.GOOS, exe)
 }
 
 func storeManaged(goos, exe string) bool {

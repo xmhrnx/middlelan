@@ -9,11 +9,9 @@ import (
 	"github.com/xmhrnx/middlelan/ui/localize"
 )
 
-// Start runs the UI's background jobs until ctx ends: scheduled speed
-// tests and update checks.
+// Start runs scheduled speed tests until ctx ends.
 func (sh *Shell) Start(ctx context.Context) {
 	go sh.RunSpeedSchedule(ctx)
-	go sh.settings.RunUpdateChecks(ctx)
 }
 
 // widgetEvery limits how often the Android widget is redrawn.

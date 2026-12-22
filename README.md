@@ -97,14 +97,10 @@ In English, Español, Deutsch, Français, Português and فارسی (right to le
 Without administrator rights, desktops hide the program names of other users' and system
 sockets; MiddleMan labels those sockets *hidden* and offers to restart elevated.
 
-**Updates:** Desktop builds check for a new release a minute after launch and daily
-after that. Settings → About lets you disable automatic checks and downloads
-or check manually. MiddleMan downloads a matching Windows installer, macOS disk
-image, DEB or RPM to the user cache and verifies its size and GitHub SHA-256
-digest. Choose **Show in folder** to open the package yourself. If no verified
-package is available, use the release page. With a signed Giode feed configured,
-**Install** applies the verified download and restarts the app. Store and mobile
-builds leave updates to their distribution channel.
+MiddleMan checks GitHub on launch and every six hours. Direct downloads
+are verified and installed automatically. Android and Linux may require
+system approval. Store copies check release metadata only. Use Settings →
+About to change the automatic update preference or check manually.
 
 **Privacy:** usage history stays on the device (90 days). Locating remote IPs uses
 [geojs.io](https://www.geojs.io/) and can be switched off in Settings.

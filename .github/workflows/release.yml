@@ -45,6 +45,11 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Embed release tag for automatic updates
+        shell: bash
+        env:
+          UPDATE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: printf '%s\n' "$UPDATE_TAG" > internal/selfupdate/release.txt
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -71,7 +76,7 @@ jobs:
           win=""; if [ -n "$GIODE_WINDOWS_CERT_PASS" ]; then win="-release"; fi
           go tool giode build $win -arch amd64 windows-installer msix
           apk=""; if [ -n "$GIODE_KEYSTORE_PASS" ]; then apk="-release"; fi
-          go tool giode build $apk android
+          go run github.com/xmhrnx/giode/autoupdate/cmd/directapk go tool giode build $apk android
           # The Google Play bundle is built without ad blocking (Play
           # doesn't allow blocking other apps' ads): the playstore tag.
           # Edited by hand after giode ci; see [ci] in giode.toml.
@@ -102,6 +107,11 @@ jobs:
       MACOS_CERT_BASE64: ${{ secrets.MACOS_CERT_BASE64 }}
     steps:
       - uses: actions/checkout@v4
+      - name: Embed release tag for automatic updates
+        shell: bash
+        env:
+          UPDATE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: printf '%s\n' "$UPDATE_TAG" > internal/selfupdate/release.txt
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod

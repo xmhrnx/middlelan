@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"github.com/xmhrnx/middlelan/internal/selfupdate"
 	"image"
 	"io/fs"
 	"log"
@@ -231,6 +232,8 @@ func run() error {
 		notify(app, giode.Intl("New device on your network"), strings.Join(names, ", "))
 	}
 
+	selfupdate.SetEnabled(prefs.Get().CheckUpdates)
+	defer selfupdate.SetEnabled(false)
 	return app.Run(shell.View)
 }
 

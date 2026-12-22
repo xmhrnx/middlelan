@@ -35,6 +35,9 @@ func (d *Download) ValidFor(r *Release) bool {
 }
 
 func (d *Download) Install() error {
+	if StoreManaged() {
+		return ErrStoreBuild
+	}
 	if d.signed == nil {
 		return errors.New("open the downloaded package with the system installer")
 	}
