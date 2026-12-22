@@ -18,7 +18,6 @@ import (
 	"github.com/xmhrnx/middlelan/internal/settings"
 	"github.com/xmhrnx/middlelan/internal/speedlog"
 	"github.com/xmhrnx/middlelan/internal/threat"
-	"github.com/xmhrnx/middlelan/internal/updates"
 )
 
 // Services are the app's long-lived parts the UI reads and drives.
@@ -31,7 +30,6 @@ type Services struct {
 	Scanner   *inventory.Scanner
 	Router    *router.Watcher
 	Speed     *speedlog.Log
-	Updates   *updates.Checker
 	Firewall  *firewall.Firewall
 	Alerts    *alerts.Watcher
 	Threats   *threat.DB

@@ -152,7 +152,7 @@ internal/adblock                 ad and tracker blocklists, matching and statist
 internal/wifi                    Wi-Fi link, scans, channel congestion
 internal/router                  whole-network traffic over UPnP IGD
 internal/speedlog                speed test history and ISP report card
-internal/export, internal/updates  CSV/JSON export; update checks and signed self-update
+internal/export, internal/selfupdate  CSV/JSON export and automatic application updates
 internal/settings                preferences
 ui/                              GOX shell and routing
 ui/session, ui/navigation        shared state, actions, and navigation

@@ -24,13 +24,5 @@ func Config() autoupdate.Config {
 	}
 }
 
-var worker *autoupdate.Service
-
-// SetEnabled is called on the UI thread when the preference changes.
-func SetEnabled(on bool) {
-	if worker != nil {
-		worker.SetEnabled(on)
-	} else if on {
-		worker = Config().Start()
-	}
-}
+// Updates handles both scheduled checks and user requests in this process.
+var Updates = Config().NewService()

@@ -1,14 +1,10 @@
 package preferences
 
 import (
-	"time"
-
 	"github.com/xmhrnx/giode/v2"
-	"github.com/xmhrnx/middlelan/internal/updates"
 	"github.com/xmhrnx/middlelan/ui/localize"
 	"github.com/xmhrnx/middlelan/ui/palette"
 	"github.com/xmhrnx/middlelan/ui/panels"
-	"github.com/xmhrnx/middlelan/ui/session"
 	"github.com/xmhrnx/middlelan/ui/visual"
 )
 
@@ -18,33 +14,13 @@ func (s *SettingsScreen) about() giode.Element {
 		version = localize.T("development build")
 	}
 	u := s.update
-	status := localize.T("Never checked")
-	switch {
-	case u.checking:
+	status := u.status
+	if u.checking {
 		status = localize.T("Checking…")
-	case u.downloading:
-		status = localize.T("Downloading {version}…", "version", u.release.Version)
-	case u.err != "":
-		status = localize.T("Update failed: {error}", "error", u.err)
-	case u.ready != nil:
-		status = localize.T("Version {version} downloaded", "version", u.release.Version)
-	case u.release != nil:
-		status = localize.T("Version {version} is available", "version", u.release.Version)
-	case !u.checked.IsZero():
-		status = localize.T("Up to date · checked {ago}", "ago", localize.FormatAgo(u.checked, time.Now()))
+	} else if status == "" {
+		status = localize.T("Direct installs update automatically. Store installs only check for new releases.")
 	}
-	actions := []giode.Element{s.checkNow}
-	if u.release != nil && !u.checking && !u.downloading && !u.installing {
-		label := localize.Msg("Download {version}")
-		if u.ready != nil {
-			label = localize.Msg("Show in folder")
-			if u.release.Installable {
-				label = localize.Msg("Install {version}")
-			}
-		}
-		s.installBtn.Label(localize.T(label, "version", u.release.Version))
-		actions = append(actions, s.installBtn)
-	}
+	s.checkNow.Disabled(u.checking)
 	kids := []giode.Element{
 		<row style={{Gap: 14, Align: giode.AlignCenter}}>
 			{visual.LogoMark(48)}
@@ -55,15 +31,10 @@ func (s *SettingsScreen) about() giode.Element {
 			</stack>
 		</row>,
 	}
-	if !session.IsMobile && !updates.StoreManaged() { // a store updates its own copies
-		kids = append(kids, <divider style={{Color: "theme.border"}} />, s.updates,
-			<row style={{Gap: 10, Align: giode.AlignCenter, Width: -1}}>
-				<text props={status} style={{Color: "theme.muted", FontSize: palette.SizeSmall, FlexGrow: 1}} />
-				<row style={{Gap: 8}}>{...actions}</row>
-			</row>)
-		if u.progress > 0 && u.progress < 1 {
-			kids = append(kids, <progress value={u.progress} style={{Color: "theme.primary", Background: palette.ColGrid, Height: 4}} />)
-		}
-	}
+	kids = append(kids, <divider style={{Color: "theme.border"}} />, s.updates,
+		<row style={{Gap: 10, Align: giode.AlignCenter, Width: -1}}>
+			<text props={status} style={{Color: "theme.muted", FontSize: palette.SizeSmall, FlexGrow: 1}} />
+			{s.checkNow}
+		</row>)
 	return <panels.CardStyled st={giode.Styles{}}>{...kids}</panels.CardStyled>
 }

@@ -36,7 +36,6 @@ import (
 	"github.com/xmhrnx/middlelan/internal/settings"
 	"github.com/xmhrnx/middlelan/internal/speedlog"
 	"github.com/xmhrnx/middlelan/internal/threat"
-	"github.com/xmhrnx/middlelan/internal/updates"
 	"github.com/xmhrnx/middlelan/internal/vpn"
 	"github.com/xmhrnx/middlelan/locales"
 	"github.com/xmhrnx/middlelan/ui"
@@ -211,7 +210,7 @@ func run() error {
 
 	shell = ui.NewShell(ctx, session.Services{
 		App: app, Collector: collector, Resolver: resolver, Settings: prefs, Inventory: inv, Scanner: scanner,
-		Router: gateway, Speed: speedlog.Open(dir), Updates: updates.New(giode.AppVersion),
+		Router: gateway, Speed: speedlog.Open(dir),
 		Firewall: fw, Alerts: watcher, Threats: threats, Names: names, AdBlock: blocker,
 	})
 	gateway.OnChange = shell.Redraw
@@ -232,8 +231,8 @@ func run() error {
 		notify(app, giode.Intl("New device on your network"), strings.Join(names, ", "))
 	}
 
-	selfupdate.SetEnabled(prefs.Get().CheckUpdates)
-	defer selfupdate.SetEnabled(false)
+	selfupdate.Updates.SetEnabled(prefs.Get().CheckUpdates)
+	defer selfupdate.Updates.SetEnabled(false)
 	return app.Run(shell.View)
 }
 
