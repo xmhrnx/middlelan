@@ -1,6 +1,7 @@
 package preferences
 
 import (
+	"github.com/xmhrnx/giode/autoupdate"
 	"github.com/xmhrnx/giode/v2"
 	"github.com/xmhrnx/giode/v2/ui/components/dropdown"
 	"github.com/xmhrnx/giode/v2/ui/components/scroll"
@@ -18,25 +19,25 @@ import (
 
 // SettingsScreen holds the preferences and the about box.
 type SettingsScreen struct {
-	shell     *session.State
-	scroll    *scroll.Scroll
-	theme     *segmented.Control
-	online    *toggle.Switch
-	newApps   *toggle.Switch
-	newDevs   *toggle.Switch
-	bgScan    *toggle.Switch
-	scanEvery *dropdown.Select
-	fast      *toggle.Switch
-	login     *toggle.Switch
-	tray      *toggle.Switch
-	keepAlive *toggle.Switch
-	reset     *giode.ButtonElement
-	confirm   bool
-	exports   []*giode.ButtonElement
-	update    updateState
-	checkNow  *giode.ButtonElement
-	updates   *toggle.Switch
-	language  *dropdown.Select
+	shell      *session.State
+	scroll     *scroll.Scroll
+	theme      *segmented.Control
+	online     *toggle.Switch
+	newApps    *toggle.Switch
+	newDevs    *toggle.Switch
+	bgScan     *toggle.Switch
+	scanEvery  *dropdown.Select
+	fast       *toggle.Switch
+	login      *toggle.Switch
+	tray       *toggle.Switch
+	keepAlive  *toggle.Switch
+	reset      *giode.ButtonElement
+	confirm    bool
+	exports    []*giode.ButtonElement
+	updateStep autoupdate.Action // the step nextUpdate offers
+	nextUpdate *giode.ButtonElement
+	updates    *toggle.Switch
+	language   *dropdown.Select
 }
 
 var scanIntervals = []int{5, 15, 30, 60}
@@ -99,7 +100,7 @@ func NewSettingsScreen(sh *session.State) *SettingsScreen {
 		exportButton(sh, small, localize.Msg("Everything (JSON)"), "all", "json", export.Data.JSON),
 	}
 	s.updates = settingSwitch(sh, localize.Msg("Automatic updates"), cur.CheckUpdates, func(st *settings.Settings, v bool) { st.CheckUpdates = v; selfupdate.Updates.SetEnabled(v) })
-	s.checkNow = controls.Button("Check now", small).Variant(giode.VariantOutlined).OnClick(s.checkUpdates)
+	s.nextUpdate = controls.Button("Check now", small).Variant(giode.VariantOutlined).OnClick(s.runUpdateStep)
 	s.scroll = <scroll props={s.content} style={{Width: -1, Height: -1, ScrollBar: giode.ScrollBar{AutoHide: true, Width: 6}}} />
 	return s
 }

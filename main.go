@@ -232,8 +232,8 @@ func run() error {
 	}
 
 	selfupdate.Updates.SetEnabled(prefs.Get().CheckUpdates)
-	defer selfupdate.Updates.SetEnabled(false)
-	return app.Run(shell.View)
+	defer selfupdate.Updates.Stop()
+	return app.Run(selfupdate.Updates.Wrap(app, shell.View))
 }
 
 // registerFonts loads Inter for the interface, Vazirmatn for Persian
